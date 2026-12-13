@@ -153,6 +153,8 @@ svg{display:block;width:100%;height:100%}
 .jump{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .jump button{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 11px;cursor:pointer;color:inherit;font:inherit;font-size:12px}
 .jump button:hover{background:var(--surface2)}
+.jumpSel{display:none;appearance:none;-webkit-appearance:none;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:9px;color:inherit;font:inherit;font-size:13px;padding:0 30px 0 12px;min-height:42px;cursor:pointer}
+.jumpSel[hidden]{display:none!important}
 .attr{position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:max(74px,calc(env(safe-area-inset-bottom,0px) + 70px));font-size:10px;color:#fff;background:rgb(0 0 0/.55);padding:2px 6px;border-radius:4px;z-index:25;max-width:50%}
 .satwarn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-width:320px;z-index:6;font-size:13px;box-shadow:0 12px 32px rgb(0 0 0/.3)}
 .sat .pin{stroke:rgb(255 255 255/.9)}
@@ -256,7 +258,9 @@ svg{display:block;width:100%;height:100%}
   #menuBtn{display:grid}
   body.embed #menuBtn{display:none}
   .fabrow{left:max(10px,env(safe-area-inset-left,0px))}
-  .mbar{top:calc(var(--headerH) + 22px);right:max(10px,env(safe-area-inset-right,0px));padding:7px;gap:7px;flex-direction:column;align-items:flex-end;width:max-content}
+  .mbar{top:calc(var(--headerH) + 22px);right:max(10px,env(safe-area-inset-right,0px));padding:7px;gap:7px;flex-wrap:nowrap}
+  .mbar .jump{display:none!important}
+  .jumpSel{display:block}
   .jump button{padding:5px 10px;font-size:11.5px;white-space:nowrap}
   .zoom{top:auto;bottom:max(18px,env(safe-area-inset-bottom,0px));right:max(10px,env(safe-area-inset-right,0px));flex-direction:column}
   .legendBtn{top:calc(var(--headerH) + 22px);left:max(10px,env(safe-area-inset-left,0px))}
@@ -346,6 +350,7 @@ svg{display:block;width:100%;height:100%}
       <div class="mbar">
         <div class="seg" role="group" aria-label="Map style"><button id="mMap" aria-pressed="true">Map</button><button id="mSat" aria-pressed="false">Satellite</button></div>
         <div class="jump" id="jump" hidden><button data-j="us">Lower 48</button><button data-j="ak">Alaska</button><button data-j="hi">Hawaii</button><button data-j="pr">Puerto Rico</button><button data-j="gu">Guam</button></div>
+        <select class="jumpSel" id="jumpSel" aria-label="Jump to region" hidden><option value="" selected disabled>Jump to</option><option value="us">Lower 48</option><option value="ak">Alaska</option><option value="hi">Hawaii</option><option value="pr">Puerto Rico</option><option value="gu">Guam</option></select>
         <span class="note" id="mapnote"></span>
         <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom" style="font-size:12px">1×</button></div>
       </div>
@@ -392,7 +397,7 @@ svg{display:block;width:100%;height:100%}
 
 <script>
 async function boot(){
-const BUILD='20261213g';
+const BUILD='20261213h';
 const [DATA,STATES]=await Promise.all([
   fetch('schools.json?v='+BUILD,{cache:'no-cache'}).then(r=>r.json()),
   fetch('states.json?v='+BUILD).then(r=>r.json())
@@ -516,7 +521,7 @@ function satFail(){if($('#satwarn'))return;const w=document.createElement('div')
 function setMode(m){mode=m;const sat=m==='sat';$('.mapwrap').classList.toggle('sat',sat);
   $('#mMap').setAttribute('aria-pressed',!sat);$('#mSat').setAttribute('aria-pressed',sat);
   svg.classed('sat',sat).attr('preserveAspectRatio',sat?'xMidYMid slice':'xMidYMid meet');g.selectAll('.state').attr('display',sat?'none':null);tilesG.attr('display',sat?null:'none');
-  $('#jump').hidden=!sat;$('#attr').hidden=!sat;
+  $('#jump').hidden=!sat;$('#jumpSel').hidden=!sat;$('#attr').hidden=!sat;
   zoom.scaleExtent(sat?[0.7,16]:[1,12]).translateExtent(sat?[[-1500,-900],[4500,1500]]:[[-160,-160],[1135,770]]);
   pins.attr('cx',d=>pos(d)?pos(d)[0]:0).attr('cy',d=>pos(d)?pos(d)[1]:0).attr('display',d=>pos(d)?null:'none');
   if(!sat)tilesG.selectAll('image').remove();
@@ -544,6 +549,7 @@ function zoomToState(ab){
   svg.transition().duration(650).call(zoom.transform,d3.zoomIdentity.translate(487.5,305).scale(sc).translate(-cx,-cy));
 }
 document.querySelectorAll('#jump button').forEach(b=>b.onclick=()=>{const j=JUMPS[b.dataset.j];flyTo(j[0],j[1],j[2])});
+$('#jumpSel').onchange=e=>{const j=JUMPS[e.target.value];if(j)flyTo(j[0],j[1],j[2]);e.target.value=''};
 // filters
 function fActive(){const f=state.f;return !!(f.ctl||f.st||f.status||f.ties||f.r1||f.sys||f.text||state.listIds)}
 function fMatch(d){const f=state.f;

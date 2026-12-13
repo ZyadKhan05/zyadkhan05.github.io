@@ -17,7 +17,7 @@ An interactive map of US four-year colleges and their ties to the occupation: we
 3. A maintainer reviews it. Adding the `approved` label makes a GitHub Action add the tie to `schools.json` and open a pull request.
 4. The tie goes live once that pull request is merged.
 
-Something wrong? Open an issue.
+Something wrong or does not take a submission, please open an issue.
 
 ## Files
 

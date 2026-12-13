@@ -1,7 +1,5 @@
 # Palestine Divestment Map
 
-`2821 4-YEAR SCHOOLS · 1237 RESEARCHED · 1003 FLAGGED`
-
 An interactive map of US four-year colleges and their ties to the occupation: weapons research, military and police contracts, israeli institutions, endowments, tech, lobbying and their boards. Every tie links to a public source.
 
 **[zyadkhan05.github.io](https://zyadkhan05.github.io)**

@@ -1,0 +1,70 @@
+name: Suggest a tie
+description: Add a sourced tie for a school on the Palestine Divestment Map
+title: "Suggest a tie: "
+labels: ["suggestion"]
+body:
+  - type: markdown
+    attributes:
+      value: Every tie needs at least one public source link. A maintainer reviews each suggestion before it goes on the map.
+  - type: input
+    id: school_id
+    attributes:
+      label: School ID
+      description: Filled in for you when you use the button on a school's page. Otherwise leave blank and give the school name.
+    validations:
+      required: false
+  - type: input
+    id: school
+    attributes:
+      label: School name
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Military research and weapons (mil)
+        - israeli military and defense-firm funding (imod)
+        - israeli institutions and settlements (inst)
+        - Endowment and foundation investments (money)
+        - Fossil fuels and climate (fossil)
+        - "Campus ties: recruiting, internships, study abroad (campus)"
+        - Tech and cloud/AI contracts (tech)
+        - Police, ICE, and security exchanges (police)
+        - Board of butchers (board)
+        - Other federal/joint grants tied to israel (govgrants)
+        - Lobbying and PR contracts (lobbying)
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Evidence level
+      options:
+        - Documented (official record or major outlet)
+        - Reported (secondary news)
+        - Lead (unconfirmed, needs checking)
+    validations:
+      required: true
+  - type: input
+    id: tie_title
+    attributes:
+      label: Short title
+      placeholder: Trustee is a former Lockheed Martin executive
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Details
+      description: One or two sentences on what the source shows.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Source links
+      description: One https link per line. Add a label before the link if you like, as "Label | https://...".
+    validations:
+      required: true

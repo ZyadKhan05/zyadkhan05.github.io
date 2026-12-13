@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palestine Divestment Map</title>
+<meta name="claude:search" content="An interactive map of US four-year colleges and universities showing each school's documented ties to weapons makers, military funding, policing, big tech and israeli institutions. Filter by category, evidence level, state or school type, then open a school to see its sourced ties and board check. A searchable research map and database.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* Layout: full-viewport instrument. Header bar; filter rail | map | detail panel. Phone: stacked, page scrolls. */
+:root{
+  --bg:#0c1210; --surface:#121a17; --surface2:#18221e; --line:#25332d; --land:#16211c; --land-line:#2a3a33;
+  --fg:#e9eeeb; --muted:#93a39b; --dim:#62736b;
+  --doc:#ee5a4f; --rep:#e9a23b; --none:#4fb59a; --lead:#7e94b3; --queue:#3b4b44; --award:#6b8f9a; --focus:#9fe3cf;
+  --f-display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif; --f-body:'Instrument Sans','Helvetica Neue',Arial,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+  --headerH:75px;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
+  --bg:#eef2f0; --surface:#ffffff; --surface2:#f4f7f5; --line:#d5dfda; --land:#dfe7e3; --land-line:#c3d0c9;
+  --fg:#14201b; --muted:#4f6159; --dim:#74857d; --doc:#c9352b; --rep:#b36f0a; --none:#1f7d65; --lead:#566f92; --queue:#a9b8b0; --award:#6f95a3; --focus:#0b6b54; color-scheme:light}}
+:root[data-theme="light"]{
+  --bg:#eef2f0; --surface:#ffffff; --surface2:#f4f7f5; --line:#d5dfda; --land:#dfe7e3; --land-line:#c3d0c9;
+  --fg:#14201b; --muted:#4f6159; --dim:#74857d; --doc:#c9352b; --rep:#b36f0a; --none:#1f7d65; --lead:#566f92; --queue:#a9b8b0; --award:#6f95a3; --focus:#0b6b54; color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.skiplink{position:fixed;top:-60px;left:10px;z-index:100;background:var(--surface);color:var(--fg);padding:10px 16px;border-radius:10px;border:1px solid var(--line);transition:top .15s}
+.skiplink:focus{top:10px}
+.embedOpen{display:none}
+body.embed .embedOpen{display:block;position:fixed;bottom:10px;right:10px;z-index:60;background:var(--surface);color:var(--fg);padding:6px 11px;border-radius:10px;font-size:11px;border:1px solid var(--line);text-decoration:none}
+body.embed header .brand span,body.embed #about,body.embed #theme{display:none}
+body.embed .introBanner{display:none!important}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{transition:background-color .15s,border-color .15s,transform .1s}
+button:active{transform:scale(.97)}
+a{color:var(--focus)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#app{height:100%;position:relative}
+main{display:contents}
+header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));z-index:50;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:11px 16px;box-shadow:0 10px 30px rgb(0 0 0/.22);transition:left .32s cubic-bezier(.32,.72,0,1),right .32s cubic-bezier(.32,.72,0,1)}
+#app:has(.panel.open) header{right:calc(454px + max(14px,env(safe-area-inset-right,0px)))}
+#app:has(.rail.open) header{left:calc(454px + max(14px,env(safe-area-inset-left,0px)))}
+.brand{display:flex;flex-direction:column;line-height:1.05;margin-right:auto}
+.whatsnewLink{background:none;border:0;padding:0;margin-top:3px;color:var(--focus);text-decoration:underline;font-size:10.5px;cursor:pointer;text-align:left;font:inherit;font-size:10.5px}
+.brand b{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:-.015em}
+.brand span em.flagN,#sub em.flagN{font-style:normal;color:#ff5a5a}
+.brand span{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-top:4px}
+.search{display:flex;align-items:stretch;gap:6px;flex:1 1 300px;max-width:520px;min-width:0}
+.searchBox{position:relative;flex:1;min-width:0}
+.searchBox input{width:100%;height:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 13px;outline-offset:0;transition:border-color .15s,box-shadow .15s}
+.iconBtn{flex:0 0 auto;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:0 12px;cursor:pointer;color:inherit;font-size:12.5px;font-weight:500;white-space:nowrap}
+.iconBtn:hover{background:var(--surface)}
+#menuBtn{display:none}
+.menuPop{position:fixed;top:calc(var(--headerH) + 18px);right:max(10px,env(safe-area-inset-right,0px));z-index:52;display:grid;gap:4px;min-width:200px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 16px 40px rgb(0 0 0/.35)}
+.menuPop[hidden]{display:none}
+.menuPop button{background:none;border:0;border-radius:10px;padding:12px 14px;text-align:left;font:inherit;font-weight:500;color:inherit;cursor:pointer}
+.menuPop button:hover{background:var(--surface2)}
+.iconBtn.ico{display:grid;place-items:center;padding:0 10px;min-width:40px}.iconBtn.ico svg{width:18px;height:18px;display:block}
+.search input:focus{border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 18%,transparent)}
+.search input::placeholder{color:var(--dim)}
+.results{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--line);border-radius:10px;z-index:20;max-height:320px;overflow:auto;box-shadow:0 16px 40px rgb(0 0 0/.35)}
+.results button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;padding:10px 13px;cursor:pointer;border-bottom:1px solid var(--line)}
+.results button:last-child{border-bottom:0}
+.results button:hover,.results button:focus-visible{background:var(--surface2)}
+.results small{color:var(--muted);white-space:nowrap}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:500}
+.btn:hover{background:var(--surface2);border-color:var(--dim)}
+.rail,.panel{background:var(--surface);border:1px solid var(--line);padding:22px;padding-top:64px;overflow:auto;-webkit-overflow-scrolling:touch;position:fixed;top:14px;bottom:14px;width:440px;max-width:calc(100vw - 28px);border-radius:16px;z-index:40;box-shadow:0 20px 60px rgb(0 0 0/.35);transition:transform .32s cubic-bezier(.32,.72,0,1)}
+.rail{left:max(14px,env(safe-area-inset-left,0px));transform:translateX(calc(-100% - 40px))}
+.panel{right:max(14px,env(safe-area-inset-right,0px));transform:translateX(calc(100% + 40px))}
+.rail.open{transform:translateX(0)}
+.panel.open{transform:translateX(0)}
+.pclose{display:flex;align-items:center;justify-content:center;position:absolute;top:18px;right:18px;width:42px;height:42px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:22px;font-weight:600;line-height:1;cursor:pointer;color:inherit;z-index:2}
+.sheetbd{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4);backdrop-filter:blur(1px);z-index:39;opacity:0;pointer-events:none;transition:opacity .25s}
+.sheetbd.open{opacity:1;pointer-events:auto}
+.rail h3,.panel h4{font-family:var(--f-mono);font-weight:500;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.stat{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.stat b{font-family:var(--f-mono);font-weight:500;font-size:15px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted)}
+.group{margin-top:16px}
+.chips{display:flex;flex-direction:column;gap:5px}
+.chip{display:flex;align-items:center;gap:8px;text-align:left;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;cursor:pointer;width:100%;font-size:12px;line-height:1.25;min-width:0;transition:background-color .15s,border-color .15s}
+.chip:hover{border-color:var(--dim)}
+.chip i{width:8px;height:8px;border-radius:50%;border:2px solid var(--dim);flex:none;transition:background-color .15s,border-color .15s}
+.chip[aria-pressed="true"]{border-color:var(--focus);background:color-mix(in srgb,var(--focus) 10%,var(--surface2))}
+.chip[aria-pressed="true"] i{background:var(--focus);border-color:var(--focus)}
+.chip span.cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.chip em{margin-left:auto;flex:none;font-style:normal;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.ff{display:grid;gap:10px}.ff label{display:grid;gap:4px;font-family:var(--f-mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}.ff select{width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font:inherit;text-transform:none;letter-spacing:0}
+.fseg{display:grid;gap:4px}.fseg>span{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.seg2{display:flex;flex-wrap:wrap;gap:5px}
+.seg2 button{background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;cursor:pointer;color:inherit;font:inherit;font-size:11.5px;white-space:nowrap}
+.seg2 button[aria-pressed="true"]{background:var(--focus);border-color:var(--focus);color:#06201a}
+.ffbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}.ffbar button{background:none;border:0;color:var(--focus);cursor:pointer;font:inherit;padding:2px 0}
+.mlist{display:grid;margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px}.mlist button{display:flex;justify-content:space-between;gap:8px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 9px;cursor:pointer;color:inherit;font:inherit;font-size:13px}.mlist button:last-child{border-bottom:0}.mlist button:hover{background:var(--surface2)}.mlist small{color:var(--muted);white-space:nowrap}
+.legend{display:grid;gap:9px;color:var(--muted);font-size:13px}
+.legend div{display:flex;align-items:center;gap:10px}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgb(0 0 0/.15)}
+.mapwrap{position:fixed;left:0;right:0;bottom:0;top:calc(var(--headerH) + 72px);z-index:0}
+.mapwrap.sat{top:0}
+svg{display:block;width:100%;height:100%}
+.mbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:fixed;top:calc(var(--headerH) + 28px);right:max(14px,env(safe-area-inset-right,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 11px;box-shadow:0 8px 24px rgb(0 0 0/.2);max-width:calc(100vw - 28px);justify-content:flex-end}
+.mapbox{position:absolute;inset:0}
+.tabs{display:none}
+.fabrow{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:41;display:flex;align-items:center;gap:8px}
+.fab{display:flex;align-items:center;gap:8px;border-radius:999px;padding:13px 22px;box-shadow:0 10px 28px rgb(0 0 0/.4);background:var(--focus);color:#06201a;font-weight:600;border:0;font-size:14px;white-space:nowrap}
+.fab .fdot{width:7px;height:7px;border-radius:50%;background:#06201a;opacity:.4}
+.fab.active .fdot{opacity:1;box-shadow:0 0 0 3px rgb(6 32 26/.18)}
+.fab.reset{background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 8px 22px rgb(0 0 0/.3);padding:13px 18px}
+.fab.reset:hover{background:var(--surface2)}
+.legendBtn{position:fixed;top:calc(var(--headerH) + 28px);left:max(14px,env(safe-area-inset-left,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 14px;box-shadow:0 8px 24px rgb(0 0 0/.2);font-size:12.5px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;color:inherit}
+.legendBtn:hover{background:var(--surface2)}
+.legendBtn .dot{width:9px;height:9px}
+.legendBtn[aria-expanded="true"]{border-color:var(--focus)}
+.legendPop{position:fixed;top:calc(var(--headerH) + 72px);left:max(14px,env(safe-area-inset-left,0px));z-index:31;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 16px 40px rgb(0 0 0/.35);max-width:270px}
+.legendPop h4{margin:0 0 9px;font-family:var(--f-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.introBanner{position:fixed;top:calc(var(--headerH) + 28px);left:50%;transform:translateX(-50%);z-index:44;display:flex;align-items:flex-start;gap:10px;background:var(--surface);border:1px solid var(--focus);border-radius:14px;padding:13px 40px 13px 16px;box-shadow:0 16px 40px rgb(0 0 0/.35);max-width:min(92vw,460px)}
+.introBanner p{margin:0;font-size:13px;line-height:1.45}
+.introBanner .pclose{position:absolute;top:10px;right:10px;width:30px;height:30px;font-size:15px}
+.linklike{background:none;border:0;padding:0;color:var(--focus);text-decoration:underline;cursor:pointer;font:inherit;font-size:inherit}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 14px}
+.actions .btn{width:auto;text-align:center;padding:8px 14px;font-size:13px}
+.cmpToggle{display:block;width:100%;margin-top:8px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;color:inherit;font:inherit;font-size:13px;text-align:center}
+.cmpRow{display:flex;gap:8px;margin-top:8px}
+.cmpRow .cmpToggle{margin-top:0;flex:1}
+.cmpToggle[aria-pressed="true"]{border-color:var(--focus);color:var(--focus)}
+.cmpToggle:disabled{opacity:.5;cursor:not-allowed}
+#cmpBar,#lbBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:9px 10px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;font-size:12.5px}
+#statusBar{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:9px 10px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;font-size:12.5px}
+#statusBar label{flex:0 0 auto;color:var(--muted)}
+#statusBar select{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:inherit;font:inherit}
+#cmpBar .chip2{display:flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px}
+#lbBar input{background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:6px 9px;font-size:12.5px;min-width:160px}
+#cmpBar .chip2 button{background:none;border:0;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:2px}
+#cmpBar .cmpActions{display:inline-flex;align-items:center;gap:8px;margin-left:auto}
+#lbBar .lbCopy{margin-left:auto}
+.btn[disabled]{opacity:.5;cursor:default}
+.state{fill:var(--land);stroke:var(--land-line);stroke-width:.7}
+.pin{cursor:pointer;stroke:var(--bg);stroke-width:.6}
+.pin.q{fill:var(--queue);stroke-dasharray:1.2 1.2}
+.pin.a{fill:var(--award);stroke-dasharray:2.4 1.2}
+.pin.dim{display:none}
+.pin.sel{stroke:var(--fg);stroke-width:2}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface)}
+.seg button{background:none;border:0;padding:8px 13px;cursor:pointer;color:inherit;font:inherit;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--focus);color:#fff}
+:root[data-theme="light"] .seg button[aria-pressed="true"],:root:not([data-theme="dark"]) .seg button[aria-pressed="true"]{color:#fff}
+.jump{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.jump button{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 11px;cursor:pointer;color:inherit;font:inherit;font-size:12px}
+.jump button:hover{background:var(--surface2)}
+.attr{position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:max(74px,calc(env(safe-area-inset-bottom,0px) + 70px));font-size:10px;color:#fff;background:rgb(0 0 0/.55);padding:2px 6px;border-radius:4px;z-index:25;max-width:50%}
+.satwarn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-width:320px;z-index:6;font-size:13px;box-shadow:0 12px 32px rgb(0 0 0/.3)}
+.sat .pin{stroke:rgb(255 255 255/.9)}
+.zoom{display:flex;flex-direction:column;gap:6px;position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:7px;box-shadow:0 8px 24px rgb(0 0 0/.2)}
+.zoom button{width:36px;height:36px;border-radius:9px;background:var(--surface);border:1px solid var(--line);cursor:pointer;font-size:18px;line-height:1}
+.zoom button:hover,.seg button:hover:not([aria-pressed="true"]){background:var(--surface2)}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:12.5px;z-index:5;max-width:240px;box-shadow:0 10px 28px rgb(0 0 0/.35)}
+.tip b{display:block;font-weight:600}
+.tip span{color:var(--muted)}
+.note{font-family:var(--f-mono);font-size:11px;color:var(--dim)}
+.empty{color:var(--muted)}
+.panel h2{padding-right:52px;font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.meta{color:var(--muted);margin-bottom:12px}
+.badge{display:inline-block;vertical-align:middle;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;padding:4px 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+.cmpCount{display:inline-block;vertical-align:middle;margin-left:8px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.badge.sum{display:inline-flex;align-items:center;gap:6px;line-height:1;padding:7px 13px;border-radius:999px;letter-spacing:.06em}
+.badge.sum.hit{color:#ff5a5a;border-color:#ff5a5a;background:rgba(255,90,90,.08)}
+.badge.sum.ok{color:#4ade80;border-color:#4ade80;background:rgba(74,222,128,.08)}
+.badge.doc{color:var(--doc);border-color:var(--doc)} .badge.rep{color:var(--rep);border-color:var(--rep)} .badge.lead{color:var(--lead);border-color:var(--lead)}
+.bbflag{display:inline-block;vertical-align:middle;margin-left:8px;font-family:var(--f-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:5px;border:1px solid var(--line)}
+.bbflag-evil{color:#ff5a5a;border-color:#ff5a5a;background:rgba(255,90,90,.08)}
+.bbflag-clear{color:#4ade80;border-color:#4ade80;background:rgba(74,222,128,.08)}
+.bbflag-unknown{color:var(--muted);border-color:var(--line)}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.metric{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px}
+.metric b{display:block;font-family:var(--f-mono);font-weight:500;font-size:20px;font-variant-numeric:tabular-nums}
+.metric span{color:var(--muted);font-size:12px}
+.bars{display:grid;gap:5px;margin:6px 0 4px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.bar div{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--doc)}
+.bar span{white-space:nowrap}
+.bar em{font-style:normal;font-family:var(--f-mono);text-align:right}
+.cat{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+.cat h4{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cat h4 span.bbflag{flex:0 0 auto;min-width:max-content;margin-left:0;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;line-height:1;padding:6px 11px;border-radius:999px;font-size:10px;letter-spacing:.06em}
+.cat h4 span.bbflag-evil{color:#ff5a5a;border:1px solid #ff5a5a;background:rgba(255,90,90,.08)}
+.cat h4 span.bbflag-clear{color:#4ade80;border:1px solid #4ade80;background:rgba(74,222,128,.08)}
+.cat h4 span.bbflag-unknown{color:var(--muted);border:1px solid var(--line);background:none}
+.cat h4 span:last-child{font-family:var(--f-mono);font-size:11px;color:var(--muted);background:var(--surface2);border-radius:999px;padding:1px 8px}
+.tie{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:9px;transition:border-color .15s}
+.tie:hover{border-color:var(--dim)}
+.tie .t{font-weight:600;margin:6px 0 4px}
+.tie p{margin:0 0 6px;color:var(--muted)}
+.tie ul{margin:0;padding-left:16px;font-size:12.5px;color:var(--muted)}
+.tie li{margin:2px 0;overflow-wrap:anywhere}
+.none{color:var(--muted);font-size:13px}
+.small{font-size:12px;color:var(--dim);margin-top:14px}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.6);backdrop-filter:blur(2px);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px 16px;overflow:auto;z-index:50}
+.sheet{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:720px;width:100%;padding:24px;box-shadow:0 24px 64px rgb(0 0 0/.4)}
+.sheet .pclose{top:20px;right:20px}
+.listSheet{max-width:860px}
+.tableWrap{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+#listTable{width:100%;border-collapse:collapse;font-size:12.5px}
+#listTable th,#listTable td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+#listTable th{position:sticky;top:0;background:var(--surface2);cursor:pointer;user-select:none;font-family:var(--f-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}
+#listTable th.sorted-asc::after{content:" \25B2";opacity:.7}
+#listTable th.sorted-desc::after{content:" \25BC";opacity:.7}
+#listTable th:hover{color:var(--focus)}
+#listTable tbody tr{cursor:pointer}
+#listTable tbody tr:hover{background:var(--surface2)}
+#listSearch{width:100%;box-sizing:border-box;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-size:13.5px}
+#listSearch:focus{border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 18%,transparent)}
+#compareTable{width:100%;border-collapse:collapse;font-size:12.5px}
+#compareTable th,#compareTable td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+#compareTable td,#compareTable th:not(:first-child){border-left:1px solid var(--line)}
+#compareTable tr:not(:first-child) th{background:var(--surface2);font-family:var(--f-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+#compareTable tr:first-child th{position:sticky;top:0;z-index:2;background:var(--surface2);font-family:var(--f-body);font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;white-space:normal}
+#compareTable tr:first-child th:first-child{z-index:3;font-family:var(--f-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;font-weight:500;white-space:nowrap}
+#compareTable th:first-child,#compareTable td:first-child{position:sticky;left:0;background:var(--surface2);z-index:1;min-width:150px}
+#compareTable .cmpColHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:170px}
+#compareTable .cmpColHead button{flex:0 0 auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 0 0 4px}
+#compareTable .cmpColHead button:hover{color:var(--fg)}
+.tableWrap{-webkit-overflow-scrolling:touch}
+.cmpScrollHint{display:none;font-size:11px;color:var(--muted);margin:0 0 6px;font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em}
+@media (max-width:640px){
+  .modal{padding:max(8px,env(safe-area-inset-top,0px)) 8px 8px}
+  .sheet{padding:16px;border-radius:12px}
+  .sheet .pclose{top:14px;right:14px}
+  .sheet h2{font-size:21px}
+  #compareTable th:first-child,#compareTable td:first-child{min-width:0;width:104px;max-width:104px;padding:9px 8px}
+  #compareTable tr th:first-child{white-space:normal;font-size:9.5px;line-height:1.3;letter-spacing:.02em;word-break:break-word}
+  #compareTable .cmpColHead{min-width:0;width:calc((100vw - 170px) / 2);max-width:200px}
+  #compareTable th,#compareTable td{padding:9px 8px;font-size:12px}
+  #compareTable .cmpCount{display:block;margin:5px 0 0}
+  #compareTable .badge{font-size:9.5px;padding:3px 7px}
+  .cmpScrollHint.show{display:block}
+}
+.sheet h2{font-family:var(--f-display);margin:0 0 12px;font-size:26px;padding-right:40px}
+.sheet h3{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 6px}
+.sheet p,.sheet li{max-width:65ch}
+.sheet dt{font-weight:600;margin-top:10px}.sheet dd{margin:2px 0 0;color:var(--muted)}
+@media (max-width:980px){
+  body{font-size:14.5px}
+  header{top:max(10px,env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;padding:10px 12px}
+  #app:has(.panel.open) header,#app:has(.rail.open) header{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px))}
+  .brand,.search{grid-column:1/-1;max-width:none}
+  .brand b{font-size:18px}
+  header .btn{width:100%;text-align:center;padding:10px 11px;font-size:12.5px}
+  header #about,header #listBtn{display:none}
+  #menuBtn{display:grid}
+  body.embed #menuBtn{display:none}
+  .fabrow{left:max(10px,env(safe-area-inset-left,0px))}
+  .mbar{top:calc(var(--headerH) + 22px);right:max(10px,env(safe-area-inset-right,0px));padding:7px;gap:7px;flex-direction:column;align-items:flex-end;width:max-content}
+  .jump button{padding:5px 10px;font-size:11.5px;white-space:nowrap}
+  .zoom{top:auto;bottom:max(18px,env(safe-area-inset-bottom,0px));right:max(10px,env(safe-area-inset-right,0px));flex-direction:column}
+  .legendBtn{top:calc(var(--headerH) + 22px);left:max(10px,env(safe-area-inset-left,0px))}
+  .legendPop{top:calc(var(--headerH) + 66px);left:max(10px,env(safe-area-inset-left,0px));max-width:calc(100vw - 20px)}
+  .introBanner{top:auto;bottom:max(84px,calc(env(safe-area-inset-bottom,0px) + 80px));max-width:calc(100vw - 20px)}
+  .rail,.panel{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;height:auto;max-height:min(82svh,calc(100svh - var(--headerH) - 24px));border-radius:20px 20px 0 0;padding:26px 18px calc(96px + env(safe-area-inset-bottom,0px));transform:translateY(100%)}
+  .rail.open,.panel.open{transform:translateY(0)}
+  .rail::before,.panel::before{content:'';position:absolute;top:9px;left:50%;transform:translateX(-50%);width:38px;height:4px;border-radius:2px;background:var(--dim);opacity:.5}
+  .pclose{top:12px;right:12px;width:46px;height:46px;font-size:24px}
+  .panel h2{padding-right:58px}
+  .panel h2{font-size:19px}
+  #chips.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .chips{flex-direction:column}
+  .chip{align-items:flex-start;min-height:42px}
+  .chip span.cn{white-space:normal;line-height:1.25}
+  .chip i{margin-top:3px}
+  .ffbar{flex-wrap:wrap}
+  .rail h3{margin-top:4px}
+  .group{border-top:1px solid var(--line);padding-top:14px}
+  .mlist{max-height:300px}
+  .zoom button{width:42px;height:42px}
+  .seg button,.btn{min-height:42px}
+  .jump button{min-height:36px}
+  .ff select{min-height:42px}
+  .actions .btn{min-height:40px;padding:7px 12px;font-size:12px}
+}
+@media (prefers-reduced-motion:no-preference){.pin{transition:opacity .15s}}
+</style>
+
+<a href="#map" class="skiplink">Skip to map</a>
+<a href="" id="embedOpen" class="embedOpen" target="_blank" rel="noopener noreferrer">Open full map ↗</a>
+<div id="app">
+  <header>
+    <div class="brand"><b>Palestine Divestment Map</b><span id="sub">US universities · in progress</span><button class="whatsnewLink" id="whatsNew" type="button">What's new</button></div>
+    <div class="search"><div class="searchBox"><input id="q" type="search" placeholder="Search name, city, state, system, 'documented', 'R1'…" autocomplete="off" aria-label="Search schools"><div id="res" class="results" hidden aria-live="polite"></div></div><button class="iconBtn" id="nearBtn" title="Find schools near your current location">Near me</button><button class="iconBtn ico" id="theme" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"></button><button class="iconBtn ico" id="menuBtn" type="button" aria-label="Open menu" aria-haspopup="true" aria-expanded="false" aria-controls="menuPop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+    <button class="btn" id="about">Method and sources</button>
+    <button class="btn" id="listBtn" aria-haspopup="dialog" aria-controls="listView" title="View schools as a sortable list">List</button>
+  </header>
+  <div class="menuPop" id="menuPop" hidden><button type="button" id="menuAbout">Method and sources</button><button type="button" id="menuList">List</button></div>
+  <main>
+    <div class="fabrow">
+      <button class="fab" id="filterToggle" aria-label="Open filters"><span class="fdot"></span>Filters</button>
+      <button class="fab reset" id="resetFab" aria-label="Reset all filters" hidden>Reset</button>
+    </div>
+    <aside class="rail" id="rail" aria-label="Filters">
+      <button class="pclose" id="railClose" aria-label="Close filters">✕</button>
+      <h3>Find schools</h3>
+      <div class="ff">
+        <label>State<select id="fSt"><option value="">All states</option></select></label>
+        <div class="fseg" data-k="ctl"><span>Control</span><div class="seg2" role="group">
+          <button data-v="" aria-pressed="true">All</button><button data-v="public">Public</button><button data-v="private">Private</button><button data-v="forprofit">For-profit</button></div></div>
+        <div class="fseg" data-k="status"><span>Research status</span><div class="seg2" role="group">
+          <button data-v="" aria-pressed="true">Any</button><button data-v="pilot">Researched</button><button data-v="awards">Awards only</button><button data-v="queued">Unresearched</button></div></div>
+        <div class="fseg" data-k="ties"><span>Ties found</span><div class="seg2" role="group">
+          <button data-v="" aria-pressed="true">Any</button><button data-v="any">Has a tie</button><button data-v="doc">Documented</button><button data-v="none">None found</button></div></div>
+        <div class="fseg" data-k="r1"><span>Research size</span><div class="seg2" role="group">
+          <button data-v="" aria-pressed="true">Any</button><button data-v="1">R1/R2</button><button data-v="0">Other</button></div></div>
+        <label>System<select id="fSys"><option value="">Any</option></select></label>
+      </div>
+      <div class="ffbar"><span id="fCount"></span><button id="fExport">Export CSV</button><button id="fClear" hidden>Clear filters</button></div>
+      <div class="mlist" id="mlist" hidden aria-live="polite"></div>
+      <div class="group"><h3>Show schools with</h3><div class="chips" id="chips"></div></div>
+      <div class="group"><h3>Evidence</h3><div class="chips"><button class="chip" id="docOnly" aria-pressed="false"><i></i>Documented only</button></div></div>
+    </aside>
+    <button class="legendBtn" id="legendBtn" aria-label="Show map legend" aria-expanded="false" aria-controls="legendPop">
+      <span class="dot" style="background:var(--doc)"></span>
+      <span class="dot" style="background:var(--queue)"></span>
+      Legend
+    </button>
+    <div class="legendPop" id="legendPop" hidden>
+      <h4>Reading the map</h4>
+      <div class="legend">
+        <div><span class="dot" style="background:var(--doc)"></span>3+ tie types found</div>
+        <div><span class="dot" style="background:var(--rep)"></span>2 tie types found</div>
+        <div><span class="dot" style="background:var(--lead)"></span>1 tie type found</div>
+        <div><span class="dot" style="background:var(--none)"></span>Researched, no ties found</div>
+        <div><span class="dot" style="background:var(--award)"></span>Award data only</div>
+        <div><span class="dot" style="background:var(--queue)"></span>Not yet researched — not a finding</div>
+      </div>
+      <p class="small" style="margin-top:10px">Gray means nobody has checked yet, not that the school is clear. Dot size follows DoD awards, FY2021-25.</p>
+    </div>
+    <div class="introBanner" id="introBanner" hidden role="status">
+      <p><b>Gray dots aren't "clear."</b> They mean nobody has researched that school yet. <button class="linklike" id="introLegend" type="button">See what each color means</button></p>
+      <button class="pclose" id="introClose" aria-label="Dismiss">✕</button>
+    </div>
+    <section class="mapwrap" aria-label="Map of US universities">
+      <div class="mbar">
+        <div class="seg" role="group" aria-label="Map style"><button id="mMap" aria-pressed="true">Map</button><button id="mSat" aria-pressed="false">Satellite</button></div>
+        <div class="jump" id="jump" hidden><button data-j="us">Lower 48</button><button data-j="ak">Alaska</button><button data-j="hi">Hawaii</button><button data-j="pr">Puerto Rico</button><button data-j="gu">Guam</button></div>
+        <span class="note" id="mapnote"></span>
+        <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom" style="font-size:12px">1×</button></div>
+      </div>
+      <div class="mapbox">
+        <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of US universities with research coverage"></svg>
+        <div class="attr" id="attr" hidden>Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community</div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+    </section>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </main>
+</div>
+<div class="sheetbd" id="sheetbd" hidden></div>
+<div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-label="Method and sources">
+  <button class="pclose" id="methodClose" aria-label="Close">×</button>
+  <div id="methodBody"></div>
+</div></div>
+<div class="modal" id="compareView" hidden><div class="sheet listSheet" role="dialog" aria-label="Compare schools" aria-modal="true">
+  <button class="pclose" id="compareClose" aria-label="Close">×</button>
+  <h2 style="margin-top:0">Compare schools</h2>
+  <p class="cmpScrollHint" id="cmpScrollHint">↔ Swipe to see all schools</p>
+  <div class="tableWrap" id="compareWrap"></div>
+</div></div>
+<div class="modal" id="listView" hidden><div class="sheet listSheet" role="dialog" aria-label="Schools list" aria-modal="true">
+  <button class="pclose" id="listClose" aria-label="Close">×</button>
+  <h2 style="margin-top:0">Schools list</h2>
+  <input id="listSearch" type="search" placeholder="Search name, city, state, system, 'documented', 'R1'…" autocomplete="off" aria-label="Search the list">
+  <div id="statusBar">
+    <label for="listStatusFilter">Status</label>
+    <select id="listStatusFilter">
+      <option value="">Any</option>
+      <option value="pilot">Researched</option>
+      <option value="awards">Awards only</option>
+      <option value="queued">Unresearched</option>
+    </select>
+  </div>
+  <div id="cmpBar" hidden></div>
+  <div id="lbBar" hidden></div>
+  <p class="small" id="listSub"></p>
+  <div class="tableWrap"><table id="listTable"><thead><tr>
+    <th></th><th data-k="n">Name</th><th data-k="s">State</th><th data-k="ctl">Control</th><th data-k="st">Status</th><th data-k="nc">Ties</th><th data-k="dod">DoD awards</th><th title="Select schools to build a shareable list">List</th>
+  </tr></thead><tbody id="listBody"></tbody></table></div>
+</div></div>
+
+<script>
+async function boot(){
+const BUILD='20261213g';
+const [DATA,STATES]=await Promise.all([
+  fetch('schools.json?v='+BUILD,{cache:'no-cache'}).then(r=>r.json()),
+  fetch('states.json?v='+BUILD).then(r=>r.json())
+]);
+
+
+
+const UPDATED='Dec 13, 2026';
+const CHANGELOG=[];
+const SN={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',PR:'Puerto Rico',GU:'Guam',VI:'Virgin Islands',AS:'American Samoa',MP:'Northern Mariana Islands',FM:'Micronesia',MH:'Marshall Islands'};
+const CATS=[
+ {k:'mil',n:'Military research and weapons',chk:'Checked systematically: USAspending DoD and DHS awards (FY2021-25) and the DoD list of University Affiliated Research Centers.'},
+ {k:'imod',n:'israeli military and defense-firm funding',chk:'Checked against ten investigations and sources (Drop Site, Responsible Statecraft, Truthout, The Nation, The Intercept, InkStick Media, Al Jazeera, CAIR, AFSC\'s Investigate project, and Gizmodo\'s reporting on MIT\'s internal grant database), with the underlying records where we could reach them. Not a records request to the school.'},
+ {k:'inst',n:'israeli institutions and settlements',chk:'Checked systematically: web search sweep of all ~2,821 schools for MOUs, exchange/study-abroad programs, dual-degree programs, joint research centers, and Jerusalem University College (JUC) consortium membership with israeli universities.'},
+ {k:'money',n:'Endowment and foundation investments',chk:'Checked systematically via web search sweep of all schools, plus published disclosures and press reports (Maryland, Illinois, Texas, California, CUNY and others). Most schools do not publish holdings.'},
+ {k:'fossil',n:'Fossil fuels and climate',chk:'Checked systematically via web search sweep. Entries come from university disclosures and press reports (fossil-fuel investments, oil and gas industry funding, divestment commitments).'},
+ {k:'campus',n:'Campus ties: recruiting, internships, study abroad',chk:'Checked systematically via web search sweep of all ~2,821 schools. Covers on-campus recruiting by israeli weapons manufacturers (Elbit Systems, israel Aerospace Industries, Rafael) at career fairs, internship/co-op programs with israeli defense or government-linked programs, university-run or university-promoted study abroad programs in israel, and Birthright-style or Hillel-organized trips to israel that the university itself sponsors, funds, or formally promotes (not generic student-org activity).'},
+ {k:'tech',n:'Tech and cloud/AI contracts',chk:'Checked systematically via web search sweep of all ~2,821 schools. Covers named university participation in Google/Amazon Project Nimbus, Microsoft Azure israeli Ministry of Defense contracts, or Cisco/Palantir/IBM israeli military deals; israel-specific CS/engineering recruiting pipelines to these companies\' israeli defense-linked divisions; and research partnerships or joint labs specifically tied to that israeli military/defense AI or cloud work. Deliberately narrow: generic cloud usage, generic tech-vendor partnerships, and US-only defense research without an israel-specific link do not qualify.'},
+ {k:'police',n:'Police, ICE, and security exchanges',chk:'Checked systematically via web search sweep of all ~2,821 schools. Covers campus police training exchanges with israeli military/police (including "deadly exchange"-style trips), campus police/ICE cooperation (287(g) agreements, ICE contracts or partnerships involving the institution\'s police department), and documented police repression of students for pro-Palestine advocacy (arrests, use of force, or disciplinary crackdowns tied to protests, encampments, or vigils on or near campus).'},
+ {k:'board',n:'Board of butchers',chk:'Checked systematically: every school in the dataset reviewed for current and former trustees/regents/presidents. Trustees, regents, or presidents whose career/background ties to: weapons manufacturers (Lockheed, RTX, Elbit, Boeing, General Dynamics, Northrop Grumman, L3Harris, BAE, etc.), senior military/Pentagon leadership (DARPA, NNSA, CENTCOM, service secretaries, general/flag officers), Big Tech companies complicit in the occupation (Google/Amazon Project Nimbus, Microsoft Azure, Palantir), ICE/immigration enforcement contractors, policing/surveillance-tech firms, or local displacement/gentrification deals tied to the institution — a personnel/governance tie distinct from institutional investments. A past or retired role counts: the question is what background a sitting board member brings, not whether they currently draw a paycheck from it.'},
+ {k:'govgrants',n:'Other federal/joint grants tied to israel',chk:'Checked systematically via web search sweep of all ~2,821 schools. Covers non-DoD federal or binational US-israel grant funding: State Department/USAID programs (chiefly Fulbright exchanges with israeli host or home institutions, verified via the official Fulbright Scholars directory), BIRD Foundation and BARD (Binational Agricultural R&D) grants, and US-israel Binational Science Foundation (BSF) awards, where the university is a named recipient or participant. Deliberately narrow: institution-to-institution MOUs without confirmed government/binational funding, private-foundation grants (e.g., israel Institute), and generic federal research funding with no israel-specific structure do not qualify. The dominant finding type was individual Fulbright faculty/scholar exchange records.'},
+ {k:'lobbying',n:'Lobbying and PR contracts',chk:'Checked systematically via web search sweep of all schools. School-paid lobbying or PR contracts, including firms hired to counter BDS or institution-funded (not student-group-funded) programming; also state/federal lobbying disclosures naming israel-related advocacy and crisis-PR firms retained after campus protests.'}];
+const TIER={documented:{n:'Documented',c:'doc',r:3},reported:{n:'Reported',c:'rep',r:2},lead:{n:'Lead',c:'lead',r:1}};
+const $=s=>document.querySelector(s);
+(function(){const hdr=document.querySelector('header');const fitBar=()=>{const bar=document.querySelector('.mbar'),lb=document.getElementById('legendBtn');if(!bar||!lb)return;const r=lb.getBoundingClientRect(),rt=parseFloat(getComputedStyle(bar).right)||14;bar.style.maxWidth=Math.max(150,Math.floor(window.innerWidth-r.right-10-rt))+'px'};
+  const sync=()=>{document.documentElement.style.setProperty('--headerH',Math.ceil(hdr.getBoundingClientRect().height)+'px');fitBar()};window.addEventListener('resize',fitBar);
+  sync();if(window.ResizeObserver)new ResizeObserver(sync).observe(hdr);else window.addEventListener('resize',sync);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(sync).catch(()=>{});})();
+let dlP=null;
+async function saveFile(filename,data,mime){
+  if(window.claude&&window.claude.use){
+    try{dlP=dlP||window.claude.use('downloads');const dl=await dlP;
+      if(dl){try{await dl.save({filename,data});return true}catch(e){return false}}}catch(e){}
+  }
+  try{const blob=data instanceof Blob?data:new Blob([data],{type:mime||'application/octet-stream'});
+    const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);return true}
+  catch(e){return false}
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=m=>m<=0?'$0':m>=1000?'$'+(m/1000).toFixed(2)+'B':m>=1?'$'+Math.round(m)+'M':'$'+(m*1000).toFixed(0)+'K';
+const projection=d3.geoAlbersUsa().scale(1300).translate([487.5,305]);
+const svg=d3.select('#map'), g=svg.append('g');
+const states=topojson.feature(STATES,STATES.objects.states);
+g.selectAll('path').data(states.features).join('path').attr('class','state').attr('d',d3.geoPath());
+// derived fields
+DATA.forEach(d=>{
+  const p=projection([d.lo,d.la]); d.p=p;
+  d.cats={}; (d.ties||[]).forEach(t=>{ if(t.tier==='lead') return; const r=TIER[t.tier].r; d.cats[t.cat]=Math.max(d.cats[t.cat]||0,r); });
+  d.leadCats={}; (d.ties||[]).forEach(t=>{ if(t.tier==='lead') d.leadCats[t.cat]=1; });
+  d.nc=Object.keys(d.cats).length; d.hasDoc=Object.values(d.cats).includes(3);
+  if(!d.cc)d.cc=d.st==='pilot'?['mil','imod','inst']:[];
+  d.hay=[d.n,d.c,d.s,SN[d.s]||'',d.sys||'',d.ctl==='private'?'private nonprofit':d.ctl==='forprofit'?'private for-profit':'public',d.r1?'r1 r2 research university':'',d.st==='pilot'?'researched':d.st==='awards'?'award data only':'not yet researched',d.hasDoc?'documented':'',(d.ties||[]).some(t=>t.tier==='reported')?'reported':'',(d.ties||[]).some(t=>t.tier==='lead')?'lead':''].join(' ').toLowerCase();
+});
+const byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
+const state={cats:new Set(),docOnly:false,sel:null,listIds:null,listLabel:'',f:{ctl:'',st:'',status:'',ties:'',r1:'',sys:'',text:''}};
+const compareSet=new Set();
+const listSet=new Set();
+function nearestIds(d,n){if(d.la==null||d.lo==null)return[];return DATA.filter(x=>x.id!==d.id&&x.la!=null&&x.lo!=null).map(x=>({id:x.id,dist:haversine(d.la,d.lo,x.la,x.lo)})).sort((a,b)=>a.dist-b.dist).slice(0,n).map(o=>o.id)}
+function notifyHref(d){const body='Please email me when '+d.n+' ('+d.c+', '+d.s+') has been researched.\n\nMy email: \n';return 'mailto:divest.usm@proton.me?subject='+encodeURIComponent('Notify me when researched: '+d.n)+'&body='+encodeURIComponent(body)}
+function correctionHref(d){const body='School: '+d.n+' ('+d.c+', '+d.s+')\nLink: '+location.origin+location.pathname+'#school-'+d.id+'\n\nWhat looks wrong:\n';return 'mailto:divest.usm@proton.me?subject='+encodeURIComponent('Correction: '+d.n)+'&body='+encodeURIComponent(body)}
+function suggestTieHref(d){return 'https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=suggest-tie.yml'+'&title='+encodeURIComponent('Suggest a tie: '+d.n)+'&school_id='+encodeURIComponent(d.id)+'&school='+encodeURIComponent(d.n)}
+function panelFooter(d){
+  const n=compareSet.size,has=compareSet.has(d.id),full=n>=3&&!has;
+  return '<div class="actions" style="margin-top:14px"><button class="btn" id="exCopy">Copy record</button><button class="btn" id="embedBtn">Embed</button></div>'+
+   '<div class="cmpRow"><button class="cmpToggle" id="cmpToggle" data-id="'+d.id+'" aria-pressed="'+has+'"'+(full?' disabled title="Compare up to 3 schools at a time"':'')+'>'+(has?'✓ Added to compare':full?'Compare is full (3 max)':'+ Add to compare')+'</button>'+
+   (d.la!=null&&d.lo!=null?'<button class="cmpToggle" id="cmpNear" data-id="'+d.id+'">Compare to 2 nearest</button>':'')+'</div>'+
+   '<p class="small" style="margin-top:10px"><a href="'+correctionHref(d)+'">Something wrong here? Tell us.</a> · <a href="'+suggestTieHref(d)+'" target="_blank" rel="noopener">Suggest a tie</a></p>';
+}
+function updateListBtnBadge(){const b=$('#listBtn');if(!b)return;b.textContent='List'+(compareSet.size?' ('+compareSet.size+')':'');const m=$('#menuList');if(m)m.textContent=b.textContent}
+function toggleCompare(id){if(compareSet.has(id))compareSet.delete(id);else if(compareSet.size<3)compareSet.add(id);updateListBtnBadge();if(state.sel===id)panel(byId[id]);renderCompareBar()}
+const colorOf=d=>d.nc>=3?'var(--doc)':d.nc===2?'var(--rep)':d.nc===1?'var(--lead)':Object.keys(d.leadCats).length?'var(--lead)':d.st==='awards'?'var(--award)':d.st!=='pilot'?'var(--queue)':'var(--none)';
+const rOf=d=>d.st==='awards'?2.4+Math.min(5,Math.log10(1+d.dod)*1.7):d.st!=='pilot'?2.2:3.2+Math.min(7,Math.log10(1+d.dod)*2.3);
+let mode='map';
+const TB=d3.geoMercator().center([-96,38.5]).scale(850).translate([487.5,305]);
+DATA.forEach(d=>{d.p2=(d.lo!=null&&d.la!=null)?TB([d.lo,d.la]):null});
+const pos=d=>mode==='sat'?d.p2:d.p;
+const pts=DATA.filter(d=>d.p||d.p2).sort((a,b)=>(a.st==='pilot')-(b.st==='pilot')||a.dod-b.dod);
+let k=1;
+const pins=g.selectAll('circle').data(pts,d=>d.id).join('circle')
+ .attr('class',d=>'pin'+(d.st==='awards'?' a':d.st!=='pilot'?' q':'')).attr('cx',d=>pos(d)?pos(d)[0]:0).attr('cy',d=>pos(d)?pos(d)[1]:0).attr('display',d=>pos(d)?null:'none')
+ .attr('fill',colorOf).attr('r',rOf).attr('tabindex',d=>d.st!=='queued'?0:null).attr('role','button').attr('aria-label',d=>d.n+', '+d.s)
+ .on('click',(e,d)=>select(d.id)).on('keydown',(e,d)=>{if(e.key==='Enter')select(d.id)})
+ .on('mousemove',(e,d)=>tip(e,d)).on('mouseleave',()=>$('#tip').hidden=true);
+function tipSummary(d){
+  if(d.st==='queued')return'not yet researched';
+  if(d.st!=='pilot')return'award data only · DoD '+money(d.dod);
+  const n=(d.ties||[]).length;
+  if(!n)return'researched · no ties found';
+  const byCat={};(d.ties||[]).forEach(t=>{const r=TIER[t.tier].r;if(!byCat[t.cat]||r>byCat[t.cat])byCat[t.cat]=r;});
+  const SHORT={mil:'Military',imod:'Occupation',inst:'Institutional',money:'Endowment',fossil:'Fossil fuels',campus:'Campus',tech:'Tech/cloud',police:'Police/ICE',board:'Board ties',govgrants:'Fed grants',lobbying:'Lobbying'};
+  const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,r])=>(SHORT[k]||k)+' ('+Object.keys(TIER).find(tk=>TIER[tk].r===r)+')');
+  return n+' tie'+(n>1?'s':'')+' · '+top.join(', ');
+}
+function tip(e,d){const t=$('#tip'),r=$('.mapwrap').getBoundingClientRect();
+  t.innerHTML='<b>'+esc(d.n)+'</b><span>'+esc(d.c)+', '+esc(d.s)+' · '+esc(tipSummary(d))+'</span>';
+  t.hidden=false;let x=e.clientX-r.left+14,y=e.clientY-r.top+14;if(x>r.width-250)x-=270;if(y>r.height-70)y-=70;t.style.left=x+'px';t.style.top=y+'px'}
+const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[-160,-160],[1135,770]]).on('zoom',e=>{k=e.transform.k;g.attr('transform',e.transform);if(mode==='sat')updateTiles(e.transform);
+  pins.attr('r',d=>rOf(d)/Math.sqrt(k)).attr('stroke-width',d=>(d.id===state.sel?2:.6)/Math.sqrt(k))});
+svg.call(zoom);
+$('#zin').onclick=()=>svg.transition().duration(250).call(zoom.scaleBy,1.7);
+$('#zout').onclick=()=>svg.transition().duration(250).call(zoom.scaleBy,1/1.7);
+$('#zreset').onclick=()=>svg.transition().duration(300).call(zoom.transform,d3.zoomIdentity);
+// satellite
+const tilesG=g.insert('g',':first-child').attr('id','tiles').attr('display','none');
+const TW=2*Math.PI*850, ORG=TB([-180,85.0511287798]);
+const LAYERS=[['img','https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'],['lab','https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/']];
+let satOk=0,satErr=0;
+function updateTiles(tr){
+  const z=Math.max(2,Math.min(13,Math.round(Math.log2(TW*tr.k/256)))),n=2**z,size=TW/n;
+  const cw=svg.node().clientWidth||975,ch=svg.node().clientHeight||610,sc=Math.max(cw/975,ch/610),vw=cw/sc,vh=ch/sc;
+  const a=tr.invert([(975-vw)/2-20,(610-vh)/2-20]),b=tr.invert([(975+vw)/2+20,(610+vh)/2+20]);
+  const x0=Math.max(0,Math.floor((a[0]-ORG[0])/size)),x1=Math.min(n-1,Math.floor((b[0]-ORG[0])/size));
+  const y0=Math.max(0,Math.floor((a[1]-ORG[1])/size)),y1=Math.min(n-1,Math.floor((b[1]-ORG[1])/size));
+  const list=[];
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)for(const L of LAYERS){if(list.length<160)list.push({key:L[0]+z+'/'+x+'/'+y,u:L[1]+z+'/'+y+'/'+x,x,y,l:L[0]})}
+  tilesG.selectAll('image').data(list,d=>d.key).join(e=>e.append('image').attr('href',d=>d.u).attr('preserveAspectRatio','none')
+      .on('load',()=>{satOk++}).on('error',()=>{satErr++;if(satErr>=8&&!satOk)satFail()}),u=>u,x=>x.remove())
+    .attr('x',d=>ORG[0]+d.x*size-.4).attr('y',d=>ORG[1]+d.y*size-.4).attr('width',size+.8).attr('height',size+.8).attr('opacity',1);
+}
+function satFail(){if($('#satwarn'))return;const w=document.createElement('div');w.id='satwarn';w.className='satwarn';w.textContent='Satellite imagery could not load here, likely because this page blocks outside image hosts. Switching back to the standard map.';$('.mapwrap').appendChild(w);setTimeout(()=>{w.remove();setMode('map')},3500)}
+function setMode(m){mode=m;const sat=m==='sat';$('.mapwrap').classList.toggle('sat',sat);
+  $('#mMap').setAttribute('aria-pressed',!sat);$('#mSat').setAttribute('aria-pressed',sat);
+  svg.classed('sat',sat).attr('preserveAspectRatio',sat?'xMidYMid slice':'xMidYMid meet');g.selectAll('.state').attr('display',sat?'none':null);tilesG.attr('display',sat?null:'none');
+  $('#jump').hidden=!sat;$('#attr').hidden=!sat;
+  zoom.scaleExtent(sat?[0.7,16]:[1,12]).translateExtent(sat?[[-1500,-900],[4500,1500]]:[[-160,-160],[1135,770]]);
+  pins.attr('cx',d=>pos(d)?pos(d)[0]:0).attr('cy',d=>pos(d)?pos(d)[1]:0).attr('display',d=>pos(d)?null:'none');
+  if(!sat)tilesG.selectAll('image').remove();
+  svg.call(zoom.transform,d3.zoomIdentity);if(sat)updateTiles(d3.zoomIdentity);
+  $('#mapnote').style.display=''; }
+$('#mMap').onclick=()=>setMode('map');$('#mSat').onclick=()=>setMode('sat');
+const JUMPS={us:[-96,38.5,1],ak:[-152,63.5,2.4],hi:[-157.4,20.6,7],pr:[-66.4,18.2,9],gu:[144.8,13.45,14]};
+function focusOn(p,kk){const node=svg.node(),r=node.getBoundingClientRect(),sat=mode==='sat';
+  const sc=sat?Math.max(r.width/975,r.height/610):Math.min(r.width/975,r.height/610),ox=(r.width-975*sc)/2,oy=(r.height-610*sc)/2;
+  const hb=document.querySelector('header').getBoundingClientRect().bottom+60;let x0=r.left,x1=r.right,y0=Math.max(r.top,hb),y1=r.bottom;
+  const pn=$('#panel');if(window.innerWidth>980){x1=Math.min(x1,window.innerWidth-470)}else if(pn){y1=Math.min(y1,window.innerHeight-pn.offsetHeight-10)}
+  if(y1-y0<80)y1=y0+80;const vx=((x0+x1)/2-r.left-ox)/sc,vy=((y0+y1)/2-r.top-oy)/sc;
+  svg.transition().duration(700).call(zoom.transform,d3.zoomIdentity.translate(vx,vy).scale(kk).translate(-p[0],-p[1]))}
+function flyTo(lon,lat,kk){const p=TB([lon,lat]);svg.transition().duration(700).call(zoom.transform,d3.zoomIdentity.translate(487.5,305).scale(kk).translate(-p[0],-p[1]))}
+const FIPS={AL:'01',AK:'02',AZ:'04',AR:'05',CA:'06',CO:'08',CT:'09',DE:'10',DC:'11',FL:'12',GA:'13',HI:'15',ID:'16',IL:'17',IN:'18',IA:'19',KS:'20',KY:'21',LA:'22',ME:'23',MD:'24',MA:'25',MI:'26',MN:'27',MS:'28',MO:'29',MT:'30',NE:'31',NV:'32',NH:'33',NJ:'34',NM:'35',NY:'36',NC:'37',ND:'38',OH:'39',OK:'40',OR:'41',PA:'42',RI:'44',SC:'45',SD:'46',TN:'47',TX:'48',UT:'49',VT:'50',VA:'51',WA:'53',WV:'54',WI:'55',WY:'56'};
+const geoPathFlat=d3.geoPath();
+function zoomToState(ab){
+  if(!ab){svg.transition().duration(450).call(zoom.transform,d3.zoomIdentity);return}
+  const feat=states.features.find(f=>f.id===FIPS[ab]); if(!feat)return;
+  const b=geoPathFlat.bounds(feat), w=b[1][0]-b[0][0], h=b[1][1]-b[0][1];
+  if(!w||!h)return;
+  const cx=(b[0][0]+b[1][0])/2, cy=(b[0][1]+b[1][1])/2;
+  const sc=Math.max(1,Math.min(12,.82*Math.min(975/w,610/h)));
+  if(mode==='sat')setMode('map');
+  svg.transition().duration(650).call(zoom.transform,d3.zoomIdentity.translate(487.5,305).scale(sc).translate(-cx,-cy));
+}
+document.querySelectorAll('#jump button').forEach(b=>b.onclick=()=>{const j=JUMPS[b.dataset.j];flyTo(j[0],j[1],j[2])});
+// filters
+function fActive(){const f=state.f;return !!(f.ctl||f.st||f.status||f.ties||f.r1||f.sys||f.text||state.listIds)}
+function fMatch(d){const f=state.f;
+  if(state.listIds&&!state.listIds.has(d.id))return false;
+  if(f.ctl&&d.ctl!==f.ctl)return false;
+  if(f.st&&d.s!==f.st)return false; if(f.status&&d.st!==f.status)return false;
+  if(f.ties==='any'&&!(d.ties&&d.ties.length))return false; if(f.ties==='doc'&&!d.hasDoc)return false;
+  if(f.ties==='none'&&!(d.st==='pilot'&&!(d.ties&&d.ties.length)))return false;
+  if(f.r1==='1'&&!d.r1)return false; if(f.r1==='0'&&d.r1)return false;
+  if(f.sys&&d.sys!==f.sys)return false;
+  if(f.text&&!f.text.split(/\s+/).every(w=>d.hay.includes(w)))return false;
+  return true;}
+function match(d){return fMatch(d)&&catMatch(d)}
+function catMatch(d){ if(!state.cats.size&&!state.docOnly) return true;
+  const cs=state.cats.size?[...state.cats]:CATS.map(c=>c.k);
+  return cs.some(c=>state.docOnly?d.cats[c]===3:(d.cats[c]||d.leadCats[c]));}
+function applyFilters(){pins.classed('dim',d=>!match(d));
+  const hits=DATA.filter(d=>match(d)),n=hits.length,act=state.cats.size||state.docOnly||fActive();
+  $('#mapnote').textContent=act?(state.listIds?(state.listLabel?'"'+state.listLabel+'" — ':'')+n+' of '+state.listIds.size+' listed schools shown':n+' schools match'):'';
+  $('#fCount').textContent=act?n+' of '+DATA.length+' schools':DATA.length+' schools';
+  $('#fClear').hidden=!act;
+  $('#filterToggle').classList.toggle('active',!!act);
+  $('#resetFab').hidden=!act;
+  const ml=$('#mlist');
+  if(act&&n){ml.hidden=false;ml.innerHTML=hits.slice().sort((a,b)=>(b.st==='pilot')-(a.st==='pilot')||a.n.localeCompare(b.n)).slice(0,60).map(d=>'<button data-id="'+d.id+'"><span>'+esc(d.n)+'</span><small>'+esc(d.s)+(d.st==='pilot'?' · researched':'')+'</small></button>').join('')+(n>60?'<div class="small" style="padding:7px 9px">+'+(n-60)+' more. Narrow the filters.</div>':'');
+    ml.querySelectorAll('button').forEach(b=>b.onclick=()=>select(b.dataset.id));}
+  else if(act){ml.hidden=false;ml.innerHTML='<div class="small" style="padding:9px">No school matches these filters.</div>'}
+  else ml.hidden=true;
+  renderChips();syncURL();}
+let urlSyncSuppressed=false;
+function syncURL(){
+  if(urlSyncSuppressed)return;
+  const f=state.f,p=new URLSearchParams();
+  if(f.ctl)p.set('ctl',f.ctl); if(f.st)p.set('st',f.st); if(f.status)p.set('status',f.status);
+  if(f.ties)p.set('ties',f.ties); if(f.r1)p.set('r1',f.r1); if(f.sys)p.set('sys',f.sys); if(f.text)p.set('q',f.text);
+  if(state.cats.size)p.set('cats',[...state.cats].join(','));
+  if(state.docOnly)p.set('doc','1');
+  if(state.listIds){p.set('ids',[...state.listIds].join(','));if(state.listLabel)p.set('label',state.listLabel)}
+  const qs=p.toString();
+  const url=location.pathname+(qs?'?'+qs:'')+location.hash;
+  try{history.replaceState(null,'',url)}catch(e){}
+}
+function restoreFromURL(){
+  const p=new URLSearchParams(location.search);
+  urlSyncSuppressed=true;
+  if(p.has('ctl'))state.f.ctl=p.get('ctl');
+  if(p.has('st'))state.f.st=p.get('st');
+  if(p.has('status'))state.f.status=p.get('status');
+  if(p.has('ties'))state.f.ties=p.get('ties');
+  if(p.has('r1'))state.f.r1=p.get('r1');
+  if(p.has('sys'))state.f.sys=p.get('sys');
+  if(p.has('q')){state.f.text=p.get('q').toLowerCase();$('#q').value=p.get('q')}
+  if(p.has('cats'))p.get('cats').split(',').forEach(k=>{if(CATS.some(c=>c.k===k))state.cats.add(k)});
+  if(p.get('cat')&&CATS.some(c=>c.k===p.get('cat')))state.cats.add(p.get('cat'));
+  if(p.get('doc')==='1')state.docOnly=true;
+  if(p.has('ids')){const ids=p.get('ids').split(',').filter(id=>byId[id]);if(ids.length)state.listIds=new Set(ids)}
+  if(p.has('label'))state.listLabel=p.get('label');
+  if(state.f.st)$('#fSt').value=state.f.st;
+  if(state.f.sys)$('#fSys').value=state.f.sys;
+  document.querySelectorAll('.fseg').forEach(g=>{const k=g.dataset.k,v=state.f[k]||'';
+    g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v||'')===v))});
+  urlSyncSuppressed=false;
+  if(state.f.st)zoomToState(state.f.st);
+  if(p.get('view')==='list')setTimeout(()=>$('#listBtn').click(),300);
+}
+function statsHTML(){const p=DATA.filter(d=>d.st==='pilot');
+  const withTies=p.filter(d=>d.nc>0).length, doc=p.filter(d=>d.hasDoc).length;
+  return [['4-year schools',DATA.length],['Researched by hand',p.length],['Award data only',DATA.filter(d=>d.st==='awards').length],['With a tie found',withTies],['With a documented tie',doc],['Not yet researched',DATA.filter(d=>d.st==='queued').length]].map(a=>'<div class="stat"><span>'+a[0]+'</span><b>'+a[1]+'</b></div>').join('');}
+function renderStats(){const p=DATA.filter(d=>d.st==='pilot').length,f=DATA.filter(d=>d.st==='pilot'&&(d.ties||[]).some(t=>t.tier==='documented'||t.tier==='reported')).length;$('#sub').innerHTML=DATA.length+' 4-year schools · '+p+' researched · <em class="flagN">'+f+' flagged</em>';}
+function renderChips(){const p=DATA.filter(d=>d.st==='pilot');
+  $('#chips').innerHTML=CATS.map(c=>'<button class="chip" data-k="'+c.k+'" aria-pressed="'+state.cats.has(c.k)+'" title="'+esc(c.n)+'"><i></i><span class="cn">'+esc(c.n)+'</span><em>'+p.filter(d=>d.cats[c.k]).length+'</em></button>').join('');
+  document.querySelectorAll('#chips .chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;state.cats.has(k)?state.cats.delete(k):state.cats.add(k);applyFilters()});
+  $('#docOnly').setAttribute('aria-pressed',state.docOnly);}
+$('#docOnly').onclick=()=>{state.docOnly=!state.docOnly;applyFilters()};
+// panel
+function tieHTML(t){const T=TIER[t.tier];
+  return '<div class="tie"><span class="badge '+T.c+'">'+T.n+'</span><div class="t">'+esc(t.title)+'</div><p>'+esc(t.detail)+'</p><ul>'+t.src.map(s=>'<li>'+(s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label)+'</a>':esc(s.label))+'</li>').join('')+'</ul></div>';}
+const AF=n=>encodeURIComponent(n);
+function exportLines(d){
+  const L=[];const w=d.w?'https://'+d.w.replace(/^https?:\/\//,''):'';
+  L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map (data updated '+UPDATED+'). Status: '+({pilot:'researched',awards:'award data only',queued:'not yet researched'})[d.st]+'. A missing item means not found or not checked, never clear.','');
+  if(d.st!=='queued'){L.push('## Federal awards (USAspending.gov, FY2021-25)','',d.nomatch?'No awards found under this school\'s own name (not a finding of zero).':'DoD: '+money(d.dod)+' | DHS: '+money(d.dhs),'');
+    const sub=Object.entries(d.sub||{});sub.forEach(([n,v])=>L.push('- '+n+': '+money(v)));
+    if((d.rec||[]).length)L.push('','Matched recipient names (name-matched, may include affiliates): '+d.rec.join('; '));L.push('')}
+  CATS.forEach(c=>{const ts=(d.ties||[]).filter(t=>t.cat===c.k);if(!ts.length)return;L.push('## '+c.n,'');
+    ts.sort((a,b)=>TIER[b.tier].r-TIER[a.tier].r).forEach(t=>{L.push('### ['+TIER[t.tier].n+'] '+t.title,'',t.detail,'','Sources:');t.src.forEach(s=>L.push('- '+s.label+(s.url?': '+s.url:' (no public link)')));L.push('')})});
+  L.push('## Where to verify and dig further','',
+   'These are search links, not confirmed matches to a specific entity. Check the legal name and EIN before relying on them.','',
+   '- NCES College Navigator: https://nces.ed.gov/collegenavigator/?id='+d.id,
+   '- ProPublica Nonprofit Explorer (990s), school: https://projects.propublica.org/nonprofits/search?q='+AF(d.n),
+   '- ProPublica Nonprofit Explorer (990s, 990-T), foundation: https://projects.propublica.org/nonprofits/search?q='+AF(d.n+' foundation'),
+   '- IRS Tax Exempt Organization Search: https://apps.irs.gov/app/eos/',
+   '- USAspending recipient search: https://www.usaspending.gov/search (search the recipient names above)',
+   '- Federal Audit Clearinghouse (single audits, pass-through funding): https://app.fac.gov/dissemination/search/',
+   '- SEC EDGAR full-text search: https://efts.sec.gov/LATEST/search-index?q='+AF('"'+d.n+'"'),
+   w?'- School website: '+w:'');
+  return L}
+function exportMD(d){return exportLines(d).join('\n')}
+function docxEsc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function docxPara(text,o){o=o||{};
+  const rPr=(o.b?'<w:b/>':'')+(o.sz?'<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>':'');
+  const pPr='<w:pPr><w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after!=null?o.after:120)+'"/>'+(o.indent?'<w:ind w:left="'+o.indent+'"/>':'')+'</w:pPr>';
+  const rPrWrap=rPr?'<w:rPr>'+rPr+'</w:rPr>':'';
+  return '<w:p>'+pPr+'<w:r>'+rPrWrap+'<w:t xml:space="preserve">'+docxEsc(text)+'</w:t></w:r></w:p>';}
+function linesToDocxBody(lines){let xml='';
+  lines.forEach(line=>{let m;
+    if(line===''){xml+='<w:p/>';}
+    else if(m=line.match(/^# (.*)/)){xml+=docxPara(m[1],{b:1,sz:32,before:240,after:160});}
+    else if(m=line.match(/^## (.*)/)){xml+=docxPara(m[1],{b:1,sz:26,before:200,after:120});}
+    else if(m=line.match(/^### (.*)/)){xml+=docxPara(m[1],{b:1,sz:24,before:160,after:80});}
+    else if(m=line.match(/^- (.*)/)){xml+=docxPara('• '+m[1],{indent:360});}
+    else{xml+=docxPara(line,{});}});
+  return xml}
+async function buildDocxBlob(d){
+  const body=linesToDocxBody(exportLines(d));
+  const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>';
+  const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  const zip=new JSZip();
+  zip.file('[Content_Types].xml',contentTypes);
+  zip.file('_rels/.rels',rootRels);
+  zip.file('word/document.xml',documentXml);
+  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
+function bindExport(d){const b=$('#exCopy'),c=$('#exDl'),sh=$('#shareBtn'),cmp=$('#cmpToggle'),em=$('#embedBtn');if(!b)return;
+  const cn=$('#cmpNear');
+  if(cn)cn.onclick=()=>{
+    const ids=nearestIds(d,2);
+    if(!ids.length){cn.textContent='No nearby schools found';setTimeout(()=>cn.textContent='Compare to 2 nearest schools',1500);return}
+    compareSet.clear();compareSet.add(d.id);ids.forEach(id=>compareSet.add(id));
+    updateListBtnBadge();openCompareView();
+  };
+  if(em)em.onclick=async()=>{
+    const url=location.origin+location.pathname+'?embed=1#school-'+d.id;
+    const snippet='<iframe src="'+url+'" title="'+d.n.replace(/"/g,'')+' — Palestine Divestment Map" width="420" height="640" style="border:1px solid #ccc;border-radius:12px" loading="lazy"></iframe>';
+    try{await navigator.clipboard.writeText(snippet);em.textContent='Embed code copied'}catch(e){em.textContent='Copy failed'}
+    setTimeout(()=>em.textContent='Embed',1500)};
+  if(cmp)cmp.onclick=()=>toggleCompare(d.id);
+  if(sh)sh.onclick=async()=>{
+    const url=location.origin+location.pathname+'#school-'+d.id;
+    const summary=d.n+' ('+d.c+', '+d.s+'): '+tipSummary(d)+'. '+url;
+    if(navigator.share){try{await navigator.share({title:d.n,text:summary,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(summary);sh.textContent='Link copied'}catch(e){sh.textContent='Copy failed'}
+    setTimeout(()=>sh.textContent='Share',1500)};
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(exportMD(d));b.textContent='Copied'}catch(e){b.textContent='Copy failed'}setTimeout(()=>b.textContent='Copy record',1500)};
+  c.onclick=async()=>{c.disabled=true;c.textContent='Building…';
+    try{const blob=await buildDocxBlob(d);const ok=await saveFile(d.n.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-record.docx',blob);if(!ok)c.textContent='Save declined'}
+    catch(e){c.textContent='Failed'}
+    finally{c.disabled=false;setTimeout(()=>c.textContent='Download .docx',1500)}}}
+function categoriesHTML(d){
+  let h='';
+  CATS.forEach(c=>{const ts=(d.ties||[]).filter(t=>t.cat===c.k).sort((a,b)=>TIER[b.tier].r-TIER[a.tier].r);
+    h+='<div class="cat"><h4><span>'+esc(c.n)+'</span><span>'+ts.length+'</span></h4>';
+    h+=ts.length?ts.map(tieHTML).join(''):'<div class="none">'+(c.k==='mil'&&d.dod>0?'DoD awards only, listed above. No UARC.':'None found. ')+'<br><span style="color:var(--dim)">'+esc(c.chk)+'</span></div>';
+    h+='</div>';});
+  return h;
+}
+function panel(d){
+  const P=$('#panel');
+  if(!d){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h4>School detail</h4><p class="empty">Select a dot on the map or search for a school. Larger dots received more Department of Defense funding. Gray dots have not been researched yet, and that is not a finding.</p><p class="small">'+DATA.filter(x=>x.st==='pilot').length+' of '+DATA.length+' 4-year schools researched by hand; '+DATA.filter(x=>x.st==='awards').length+' more have award data only.</p>';return}
+  let h='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.r1?' · research university':'')+'</div>';
+  h+='<div class="actions"><button class="btn" id="exDl">Download .docx</button><button class="btn" id="shareBtn">Share</button></div>';
+  if(d.st==='queued'){
+    const cc=d.cc||[];
+    h+='<span class="badge sum'+(d.nc?' hit':'')+'">'+(cc.length?(d.nc?'⚠ '+d.nc+' tie type'+(d.nc>1?'s':'')+' found':'Checked so far: '+cc.map(k=>(CATS.find(x=>x.k===k)||{}).n).filter(Boolean).join(', ')):'Not yet researched')+'</span>'+
+     '<p class="none" style="margin-top:12px">'+(cc.length?'Only the categories above have been checked for this school; the rest have not been researched, so a missing tie there is not a finding.':'No research has been done on this school. The map shows nothing here because nothing has been checked, so do not read it as no ties.')+'</p>'+(d.w?'<p><a href="https://'+esc(d.w.replace(/^https?:\/\//,''))+'" target="_blank" rel="noopener noreferrer">School website</a></p>':'')+'<p class="small"><a href="'+notifyHref(d)+'">Email me when this school is researched</a></p>';
+    h+=categoriesHTML(d);
+    P.innerHTML=h+panelFooter(d);bindExport(d);return}
+  h+='<span class="badge sum '+(d.st==='awards'?'':d.nc?'hit':'ok')+'">'+(d.st==='awards'?'Award data only':d.nc?'⚠ '+d.nc+' tie type'+(d.nc>1?'s':'')+' found':'✓ No ties found in sources checked')+'</span>';
+  if(d.nomatch){h+='<p class="none" style="margin-top:14px">No federal awards were found under this school\'s own name. Its awards may be filed under a system office or research foundation, so the DoD figure is unknown rather than zero.</p>';}
+  else{h+='<div class="metrics"><div class="metric"><b>'+money(d.dod)+'</b><span>DoD awards, FY2021-25</span></div><div class="metric"><b>'+money(d.dhs)+'</b><span>DHS awards, FY2021-25</span></div></div>';
+  const sub=Object.entries(d.sub||{}),mx=Math.max(1,...sub.map(x=>x[1]));
+  if(sub.length) h+='<div class="bars">'+sub.map(([n,v])=>'<div class="bar"><span>'+esc(n.replace('Department of the ','').replace('Defense Advanced Research Projects Agency','DARPA'))+'</span><em>'+money(v)+'</em></div><div class="bar" style="margin-top:-3px"><div><i style="width:'+(100*v/mx)+'%"></i></div><span></span></div>').join('')+'</div>';
+  }
+  if(!d.nomatch)h+='<div class="small" style="margin-top:4px">Matched recipients: '+esc((d.rec||[]).join('; '))+'. Totals are name-matched and may include affiliated entities or miss research foundations.</div>';
+  if(d.st==='awards'){h+='<p class="none" style="margin-top:14px">This school was checked in every systematic category sweep below (web search across the full ~2,821-school dataset), but has not had the deeper hand review (full governing-board roster, etc.) that "researched" schools get. A missing tie in a category means none was found in that sweep, not that it was skipped.</p>'+(d.w?'<p><a href="https://'+esc(d.w.replace(/^https?:\/\//,''))+'" target="_blank" rel="noopener noreferrer">School website</a></p>':'');h+=categoriesHTML(d);P.innerHTML=h+'<div class="small">Source: USAspending.gov. Last updated '+UPDATED+'.</div>'+panelFooter(d);bindExport(d);return}
+  if(d.bb){const bb=d.bb;
+    const bbBadge=!bb.checked
+      ?'<span class="bbflag bbflag-unknown">? NOT YET CHECKED</span>'
+      :(bb.safe?'<span class="bbflag bbflag-clear">✓ CLEAR</span>':'<span class="bbflag bbflag-evil">⚠ TIES FOUND</span>');
+    h+='<div class="cat"><h4><span>Board of butchers, president &amp; notable faculty</span> '+bbBadge+'</h4>';
+    if(!bb.checked){h+='<div class="none">Not yet checked this wave.'+(bb.note?' <br><span style="color:var(--dim)">'+esc(bb.note)+'</span>':'')+'</div>';}
+    else{
+      h+=(bb.president?'<div class="small">President/Chancellor: '+esc(bb.president)+'</div>':'');
+      h+=(bb.src?'<div class="small">Board source: <a href="'+esc(bb.src)+'" target="_blank" rel="noopener noreferrer">roster</a></div>':'');
+      if(bb.safe){h+='<div class="none" style="margin-top:6px">Safe — no ties to the categories above found among the board, president, or notable faculty reviewed.'+(bb.note?' <br><span style="color:var(--dim)">'+esc(bb.note)+'</span>':'')+'</div>';}
+      else{h+='<div class="small" style="margin-top:6px">Ties found — see the relevant category above (listed there with sources).</div>';}
+    }
+    h+='</div>';}
+  h+=categoriesHTML(d);
+  h+='<div class="small">Source: USAspending.gov for award totals; each tie lists its own sources. Last updated '+UPDATED+'.</div>';
+  P.innerHTML=h+panelFooter(d);bindExport(d);P.scrollTop=0;}
+let sheetEl=null;
+function openSheet(el){if(sheetEl&&sheetEl!==el)sheetEl.classList.remove('open');sheetEl=el;el.classList.add('open');$('#sheetbd').hidden=false;requestAnimationFrame(()=>$('#sheetbd').classList.add('open'));if(!$('#introBanner').hidden)dismissIntro()}
+function closeSheet(){if(sheetEl)sheetEl.classList.remove('open');sheetEl=null;$('#sheetbd').classList.remove('open');$('#sheetbd').hidden=true}
+$('#panel').addEventListener('click',e=>{if(e.target.closest('#pclose'))closeSheet()});
+$('#railClose').onclick=closeSheet;
+$('#filterToggle').onclick=()=>{$('#rail').classList.contains('open')?closeSheet():openSheet($('#rail'))};
+$('#sheetbd').onclick=closeSheet;
+function select(id){state.sel=id;const d=byId[id];
+  pins.classed('sel',x=>x.id===id).attr('stroke-width',x=>(x.id===id?2:.6)/Math.sqrt(k));
+  pins.filter(x=>x.id===id).raise();
+  panel(d);try{history.replaceState(null,'',location.pathname+location.search+'#school-'+id)}catch(e){location.hash='school-'+id}
+  $('#tip').hidden=true;openSheet($('#panel'));
+  const pp=pos(d);if(pp)focusOn(pp,mode==='sat'?Math.max(k,7):Math.max(k,5));}
+// filters ui
+(function(){const sts=[...new Set(DATA.map(d=>d.s))].sort((a,b)=>(SN[a]||a).localeCompare(SN[b]||b));
+  $('#fSt').innerHTML+=sts.map(s=>{const all=DATA.filter(d=>d.s===s),rn=all.filter(d=>d.st==='pilot').length,pct=all.length?Math.round(100*rn/all.length):0;return '<option value="'+s+'">'+esc(SN[s]||s)+' — '+pct+'% researched</option>'}).join('');
+  const sy=[...new Set(DATA.map(d=>d.sys).filter(Boolean))].sort();
+  $('#fSys').innerHTML+=sy.map(s=>'<option>'+esc(s)+'</option>').join('');
+  const bind=(id,k)=>$(id).onchange=e=>{state.f[k]=e.target.value;applyFilters()};
+  $('#fSt').onchange=e=>{state.f.st=e.target.value;applyFilters();zoomToState(e.target.value)};
+  bind('#fSys','sys');
+  document.querySelectorAll('.fseg').forEach(g=>{const k=g.dataset.k;g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    state.f[k]=b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));applyFilters()})});
+  $('#fClear').onclick=resetFilters;$('#resetFab').onclick=resetFilters;})();
+function resetFilters(){state.f={ctl:'',st:'',status:'',ties:'',r1:'',sys:'',text:''};state.cats.clear();state.docOnly=false;state.listIds=null;state.listLabel='';
+    ['#fSt','#fSys'].forEach(i=>$(i).value='');zoomToState('');
+    document.querySelectorAll('.fseg').forEach(g=>g.querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i===0)));
+    $('#q').value='';res.hidden=true;applyFilters()}
+// search
+const q=$('#q'),res=$('#res');
+q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();state.f.text=v.length>=2?v:'';applyFilters();if(v.length<2){res.hidden=true;return}
+  const m=DATA.filter(d=>v.split(/\s+/).every(w=>d.hay.includes(w))).sort((a,b)=>(b.st==='pilot')-(a.st==='pilot')||a.n.localeCompare(b.n)).slice(0,8);
+  res.innerHTML=m.map(d=>'<button data-id="'+d.id+'"><span>'+esc(d.n)+'</span><small>'+esc(d.c)+', '+esc(d.s)+(d.st==='pilot'?' · researched':'')+'</small></button>').join('')||'<div style="padding:10px 12px" class="empty">No match</div>';
+  res.hidden=false;res.querySelectorAll('button').forEach(b=>b.onclick=()=>{select(b.dataset.id);res.hidden=true;q.value='';state.f.text='';applyFilters()});});
+q.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=res.querySelector('button');if(b)b.click()}if(e.key==='Escape')res.hidden=true});
+document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.hidden=true});
+// theme
+{const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
+const isDark=()=>{const r=document.documentElement;return r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const paint=()=>{const b=$('#theme'),d=isDark(),l=d?'Switch to light mode':'Switch to dark mode';b.innerHTML=d?SUN:MOON;b.setAttribute('aria-label',l);b.title=l};
+$('#theme').onclick=()=>{document.documentElement.dataset.theme=isDark()?'light':'dark';paint()};
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paint)}catch(e){}
+new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+paint();}
+// legend popover
+$('#legendBtn').onclick=()=>{const open=$('#legendPop').hidden;$('#legendPop').hidden=!open;$('#legendBtn').setAttribute('aria-expanded',open)};
+document.addEventListener('click',e=>{if(!$('#legendPop').hidden&&!e.target.closest('#legendPop')&&!e.target.closest('#legendBtn')){$('#legendPop').hidden=true;$('#legendBtn').setAttribute('aria-expanded','false')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#legendPop').hidden){$('#legendPop').hidden=true;$('#legendBtn').setAttribute('aria-expanded','false')}});
+// first-visit explainer
+function dismissIntro(){$('#introBanner').hidden=true;try{localStorage.setItem('pdm_intro_seen','1')}catch(e){}}
+try{if(!localStorage.getItem('pdm_intro_seen'))setTimeout(()=>{if(!sheetEl)$('#introBanner').hidden=false},700)}catch(e){if(!sheetEl)$('#introBanner').hidden=false}
+$('#introClose').onclick=dismissIntro;
+$('#introLegend').onclick=()=>{dismissIntro();$('#legendPop').hidden=false;$('#legendBtn').setAttribute('aria-expanded','true')};
+// CSV export of the currently filtered/matching list
+function csvCell(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function exportCSV(){
+  const hits=DATA.filter(d=>match(d));
+  const cols=['Name','City','State','System','Control','Research university (R1/R2)','Status','Ties found','Documented tie','DoD awards FY21-25 ($M)','DHS awards FY21-25 ($M)','Website'];
+  const rows=hits.map(d=>[d.n,d.c,d.s,d.sys||'',({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl]||d.ctl,d.r1?'Yes':'No',({pilot:'Researched',awards:'Award data only',queued:'Not yet researched'})[d.st]||d.st,d.st==='pilot'?d.nc:'','',d.st!=='queued'&&!d.nomatch?d.dod:'',d.st!=='queued'&&!d.nomatch?d.dhs:'',d.w?'https://'+d.w.replace(/^https?:\/\//,''):'']);
+  rows.forEach((r,i)=>{r[7]=hits[i].hasDoc?'Yes':(hits[i].st==='pilot'?'No':'')});
+  const csv=[cols,...rows].map(r=>r.map(csvCell).join(',')).join('\n');
+  saveFile('palestine-divestment-map'+(fActive()||state.cats.size||state.docOnly?'-filtered':'')+'.csv',csv,'text/csv');
+}
+$('#fExport').onclick=exportCSV;
+// list/table view
+let listSort={k:'dod',dir:-1},listQ='';
+function listMatch(d){if(!match(d))return false;if(!listQ)return true;return listQ.split(/\s+/).every(w=>d.hay.includes(w))}
+function renderList(){
+  const hits=DATA.filter(d=>listMatch(d)).slice();
+  const k=listSort.k,dir=listSort.dir;
+  hits.sort((a,b)=>{let av=a[k],bv=b[k];if(k==='n'||k==='s'||k==='ctl'||k==='st'){av=String(av||'');bv=String(bv||'');return dir*av.localeCompare(bv)}av=av||0;bv=bv||0;return dir*(av-bv)});
+  $('#listSub').textContent=hits.length+' of '+DATA.length+' schools'+(fActive()||state.cats.size||state.docOnly||listQ?' match the current filters':'')+'. Click a row to open its record.';
+  $('#listBody').innerHTML=hits.slice(0,500).map(d=>'<tr data-id="'+d.id+'" tabindex="0"><td><input type="checkbox" class="cmpChk" data-id="'+d.id+'" '+(compareSet.has(d.id)?'checked':'')+(compareSet.size>=3&&!compareSet.has(d.id)?' disabled':'')+' aria-label="Add '+esc(d.n)+' to compare" onclick="event.stopPropagation()"></td><td>'+esc(d.n)+'</td><td>'+esc(d.s)+'</td><td>'+esc(({public:'Public',private:'Private',forprofit:'For-profit'})[d.ctl]||'')+'</td><td>'+esc(({pilot:'Researched',awards:'Awards only',queued:'Unresearched'})[d.st]||'')+'</td><td>'+(d.st==='pilot'?d.nc:'—')+'</td><td>'+(d.st!=='queued'&&!d.nomatch?money(d.dod):'—')+'</td><td><input type="checkbox" class="listChk" data-id="'+d.id+'" '+(listSet.has(d.id)?'checked':'')+' aria-label="Add '+esc(d.n)+' to shareable list" onclick="event.stopPropagation()"></td></tr>').join('')+(hits.length>500?'<tr><td colspan="8" class="small">+'+(hits.length-500)+' more. Narrow the filters to see them all.</td></tr>':'');
+  $('#listBody').querySelectorAll('tr[data-id]').forEach(tr=>{const go=()=>{$('#listView').hidden=true;select(tr.dataset.id)};tr.onclick=go;tr.onkeydown=e=>{if(e.key==='Enter')go()}});
+  $('#listBody').querySelectorAll('.cmpChk').forEach(cb=>cb.onchange=()=>{toggleCompare(cb.dataset.id);renderList()});
+  $('#listBody').querySelectorAll('.listChk').forEach(cb=>cb.onchange=()=>{const id=cb.dataset.id;listSet.has(id)?listSet.delete(id):listSet.add(id);renderListBuildBar()});
+  renderCompareBar();renderListBuildBar();
+  document.querySelectorAll('#listTable thead th[data-k]').forEach(th=>{th.classList.remove('sorted-asc','sorted-desc');if(th.dataset.k===listSort.k)th.classList.add(listSort.dir>0?'sorted-asc':'sorted-desc')});
+}
+function renderListBuildBar(){
+  const bar=$('#lbBar');if(!bar)return;
+  if(!listSet.size){bar.hidden=true;bar.innerHTML='';return}
+  bar.hidden=false;
+  bar.innerHTML='<input id="lbLabel" type="text" placeholder="Name this list (optional), e.g. \'ACC schools\'" maxlength="60" value="'+esc(state.listLabel||'')+'">'+
+    '<span class="small">'+listSet.size+' selected</span>'+
+    '<button class="btn lbCopy" id="lbCopy">Copy shareable link</button><button class="btn" id="lbClear">Clear</button>';
+  $('#lbLabel').oninput=e=>{state.listLabel=e.target.value};
+  $('#lbCopy').onclick=async()=>{
+    const p=new URLSearchParams();p.set('ids',[...listSet].join(','));if(state.listLabel)p.set('label',state.listLabel);
+    const url=location.origin+location.pathname+'?'+p.toString();
+    try{await navigator.clipboard.writeText(url);$('#lbCopy').textContent='Link copied'}catch(e){$('#lbCopy').textContent='Copy failed'}
+    setTimeout(()=>$('#lbCopy').textContent='Copy shareable link',1500)};
+  $('#lbClear').onclick=()=>{listSet.clear();renderList()};
+}
+$('#listTable thead').addEventListener('click',e=>{const th=e.target.closest('th');if(!th||!th.dataset.k)return;const k=th.dataset.k;listSort.dir=listSort.k===k?-listSort.dir:(k==='n'||k==='s'||k==='ctl'||k==='st'?1:-1);listSort.k=k;renderList()});
+function renderCompareBar(){
+  const bar=$('#cmpBar');if(!bar)return;
+  if(!compareSet.size){bar.hidden=true;bar.innerHTML='';return}
+  bar.hidden=false;
+  bar.innerHTML='Comparing: '+[...compareSet].map(id=>{const d=byId[id];return d?'<span class="chip2">'+esc(d.n)+'<button data-id="'+id+'" aria-label="Remove '+esc(d.n)+' from compare">×</button></span>':''}).join('')+
+   '<span class="cmpActions">'+
+   (compareSet.size>1?'<button class="btn cmpClear" id="cmpClearBtn">Clear all</button>':'')+
+   '<button class="btn cmpGo" id="cmpGoBtn"'+(compareSet.size<2?' disabled title="Add at least 2 schools"':'')+'>Compare ('+compareSet.size+')</button>'+
+   '</span>';
+  bar.querySelectorAll('button[data-id]').forEach(b=>b.onclick=()=>{toggleCompare(b.dataset.id);renderList()});
+  const go=$('#cmpGoBtn');if(go)go.onclick=openCompareView;
+  const clr=$('#cmpClearBtn');if(clr)clr.onclick=()=>{compareSet.clear();updateListBtnBadge();renderList();renderCompareBar()};
+}
+function openCompareView(){
+  const sel=[...compareSet].map(id=>byId[id]).filter(Boolean);
+  if(sel.length<2)return;
+  const rows=CATS.map(c=>'<tr><th>'+esc(c.n)+'</th>'+sel.map(d=>{
+    if(d.st==='queued')return '<td class="small">Not researched</td>';
+    const ts=(d.ties||[]).filter(t=>t.cat===c.k);
+    if(!ts.length)return '<td class="none">'+(d.st==='awards'?'Not researched':'None found')+'</td>';
+    const best=ts.reduce((a,b)=>TIER[b.tier].r>TIER[a.tier].r?b:a);
+    return '<td><span class="badge '+TIER[best.tier].c+'">'+TIER[best.tier].n+'</span><span class="cmpCount">'+ts.length+' tie'+(ts.length>1?'s':'')+'</span></td>';
+  }).join('')+'</tr>').join('');
+  const head='<tr><th>School</th>'+sel.map(d=>'<th><div class="cmpColHead"><span><b>'+esc(d.n)+'</b><br><span class="small">'+esc(d.c)+', '+esc(d.s)+'</span></span><button data-id="'+d.id+'" aria-label="Remove '+esc(d.n)+' from comparison" title="Remove">×</button></div></th>').join('')+'</tr>';
+  const stRow='<tr><th>Status</th>'+sel.map(d=>'<td>'+esc(({pilot:'Researched',awards:'Award data only',queued:'Not yet researched'})[d.st])+'</td>').join('')+'</tr>';
+  const dodRow='<tr><th>DoD awards, FY2021-25</th>'+sel.map(d=>'<td>'+(d.st!=='queued'&&!d.nomatch?money(d.dod):'—')+'</td>').join('')+'</tr>';
+  const ncRow='<tr><th>Tie types found</th>'+sel.map(d=>'<td>'+(d.st==='pilot'?d.nc:'—')+'</td>').join('')+'</tr>';
+  $('#compareWrap').innerHTML='<table id="compareTable">'+head+stRow+dodRow+ncRow+rows+'</table>';
+  $('#compareWrap').querySelectorAll('.cmpColHead button').forEach(b=>b.onclick=()=>{toggleCompare(b.dataset.id);renderList();if(compareSet.size<2)$('#compareView').hidden=true;else openCompareView()});
+  const hint=$('#cmpScrollHint');if(hint)hint.classList.toggle('show',sel.length>1);
+  $('#listView').hidden=true;$('#compareView').hidden=false;
+}
+$('#compareClose').onclick=()=>$('#compareView').hidden=true;
+$('#compareView').addEventListener('click',e=>{if(e.target.id==='compareView')e.target.hidden=true});
+(function(){const mb=$('#menuBtn'),mp=$('#menuPop');if(!mb||!mp)return;
+  const close=()=>{mp.hidden=true;mb.setAttribute('aria-expanded','false')};
+  mb.onclick=e=>{e.stopPropagation();const open=mp.hidden;mp.hidden=!open;mb.setAttribute('aria-expanded',String(open))};
+  $('#menuAbout').onclick=()=>{close();$('#about').click()};$('#menuList').onclick=()=>{close();$('#listBtn').click()};
+  document.addEventListener('click',e=>{if(!mp.hidden&&!mp.contains(e.target))close()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});window.addEventListener('resize',close);})();
+$('#listBtn').onclick=()=>{listQ='';$('#listSearch').value='';$('#listStatusFilter').value=state.f.status||'';renderList();$('#listView').hidden=false;setTimeout(()=>$('#listSearch').focus(),50)};
+$('#listStatusFilter').addEventListener('change',e=>{state.f.status=e.target.value;renderList();applyFilters()});
+$('#listSearch').addEventListener('input',e=>{listQ=e.target.value.trim().toLowerCase();renderList()});
+$('#listSearch').addEventListener('keydown',e=>{if(e.key==='Escape'){if(listQ){listQ='';e.target.value='';renderList()}else $('#listView').hidden=true}});
+$('#listClose').onclick=()=>$('#listView').hidden=true;
+$('#listView').addEventListener('click',e=>{if(e.target.id==='listView')e.target.hidden=true});
+// near me (browser geolocation, no external API)
+function haversine(lat1,lo1,lat2,lo2){const R=3958.8,toR=x=>x*Math.PI/180;const dLat=toR(lat2-lat1),dLo=toR(lo2-lo1);
+  const a=Math.sin(dLat/2)**2+Math.cos(toR(lat1))*Math.cos(toR(lat2))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
+$('#nearBtn').onclick=()=>{
+  if(!navigator.geolocation){res.innerHTML='<div style="padding:10px 12px" class="empty">Your browser does not support location lookup.</div>';res.hidden=false;return}
+  res.innerHTML='<div style="padding:10px 12px" class="empty">Finding your location…</div>';res.hidden=false;
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const {latitude:la,longitude:lo}=pos.coords;
+    const near=DATA.filter(d=>d.la!=null&&d.lo!=null).map(d=>({d,mi:haversine(la,lo,d.la,d.lo)})).sort((a,b)=>a.mi-b.mi).slice(0,15);
+    res.innerHTML=near.map(({d,mi})=>'<button data-id="'+d.id+'"><span>'+esc(d.n)+'</span><small>'+Math.round(mi)+' mi · '+esc(d.c)+', '+esc(d.s)+(d.st==='pilot'?' · researched':'')+'</small></button>').join('');
+    res.hidden=false;res.querySelectorAll('button').forEach(b=>b.onclick=()=>{select(b.dataset.id);res.hidden=true});
+  },err=>{res.innerHTML='<div style="padding:10px 12px" class="empty">Could not get your location'+(err&&err.code===1?' — location access was denied.':'.')+' You can still search by city or state above.</div>';res.hidden=false},
+  {timeout:10000,maximumAge:300000});
+};
+// embed mode (?embed=1): compact chrome for iframe use
+(function(){const emb=new URLSearchParams(location.search).get('embed')==='1';
+  if(emb)document.body.classList.add('embed');
+  const eo=$('#embedOpen');if(eo){const sp=new URLSearchParams(location.search);sp.delete('embed');const qs=sp.toString();eo.href=location.origin+location.pathname+(qs?'?'+qs:'')+location.hash}
+})();
+
+// method modal
+function contactLinks(){const gh='https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=suggest-tie.yml';return '<p class="small" style="margin-top:18px"><a href="mailto:divest.usm@proton.me?subject='+encodeURIComponent('Map feedback')+'">Something wrong here? Tell us.</a> · <a href="'+gh+'" target="_blank" rel="noopener">Suggest a tie</a></p>'}
+$('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Method and sources</h2>
+<h3>Coverage</h3><div>${statsHTML()}</div>
+<p>This map covers the ${DATA.length} public, private nonprofit and private for-profit four-year, degree-granting US institutions (${DATA.filter(d=>d.ctl==='private').length} nonprofit, ${DATA.filter(d=>d.ctl==='forprofit').length} for-profit) in the federal IPEDS directory (2023). ${DATA.filter(d=>d.st==='pilot').length} have been researched by hand and ${DATA.filter(d=>d.st==='awards').length} more have federal award data only. All 50 states have award data; hand research went region by region and is deepest at research universities. Every tie on the map links to its sources.</p>
+<h3>Evidence tiers</h3><dl>
+<dt>Documented</dt><dd>A primary source we read: a government database, a DoD list, or the university's own statement.</dd>
+<dt>Reported</dt><dd>Investigative or press reporting that cites records (audits, contracts, filings) we did not retrieve ourselves.</dd>
+<dt>Lead</dt><dd>A school is named without project, amount or date. Shown for follow-up and not counted as a tie.</dd></dl>
+<h3>What is checked</h3><ul>
+<li>Military research: awards to each school from the Department of Defense and Homeland Security in FY2021-25 (USAspending.gov), plus DoD-designated University Affiliated Research Centers.</li>
+<li>israeli military funding: Drop Site News (Aug 2026), Responsible Statecraft (Sep 2026), The Nation (Feb 2026), +972 Magazine (Aug 2025).</li>
+<li>israeli institutions: partnership agreements found in university and press releases.</li>
+<li>Investments: Form 990-T filings. Done so far for the University System of Maryland Foundation only.</li></ul>
+<h3>Limits</h3><ul>
+<li>Gray means not researched. "None found" means none found in the sources above and is not a clearance.</li>
+<li>Award totals match on recipient name. They can include affiliated entities (for example a university health center) or miss separate research foundations. UC and Wisconsin figures are by campus where the filer allows it, otherwise by system.</li>
+<li>Many tie sources are system-wide (for example the SUNY Research Foundation) and are marked as leads when the campus is unconfirmed.</li>
+<li>Territories are searchable but not drawn.</li></ul>
+<h3>Framework</h3><p>The tie categories follow National Students for Justice in Palestine, <i>The University and the Reproduction of Capitalist-Imperialist Society</i> (2025): research funding by the military and defense firms, university-affiliated labs, partnerships with israeli institutions, and endowment holdings.</p>
+${contactLinks()}
+<p><button class="btn" id="mclose">Close</button></p>`;
+  m.hidden=false;$('#mclose').onclick=()=>m.hidden=true};
+$('#whatsNew').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>What's new</h2>
+<p class="small">This project is a living dataset, not a finished count. Entries below are logged by hand as research waves finish; a gap between entries does not mean nothing happened, only that nothing has been logged yet.</p>
+${CHANGELOG.map(c=>'<div style="margin-top:14px"><div class="small" style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em">'+esc(c.date)+'</div><p style="margin:4px 0 0">'+esc(c.note)+'</p></div>').join('')}
+${contactLinks()}
+<p style="margin-top:18px"><button class="btn" id="wnclose">Close</button></p>`;
+  m.hidden=false;$('#wnclose').onclick=()=>m.hidden=true};
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')e.target.hidden=true});
+$('#methodClose').onclick=()=>$('#modal').hidden=true;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;$('#compareView').hidden=true;$('#listView').hidden=true}});
+restoreFromURL();renderStats();renderChips();applyFilters();
+const h0=location.hash.match(/^#school-(\d+)$/);h0&&byId[h0[1]]?select(h0[1]):panel(null);
+
+}
+boot();
+</script>

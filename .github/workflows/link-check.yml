@@ -1,0 +1,20 @@
+name: Link check
+on:
+  push:
+    branches: [link-check]
+    paths: [".github/link-check-run"]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_links.py
+      - run: |
+          git config user.name "Zyad Khan"
+          git config user.email "74572665+ZyadKhan05@users.noreply.github.com"
+          git add linkcheck.json
+          git commit -m "Link check results"
+          git push

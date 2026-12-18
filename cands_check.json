@@ -1,0 +1,248 @@
+{
+"https://www.psu.edu/news/research/story/penn-states-applied-research-laboratory-awarded-99-million-us-army-contract": {
+"code": 200,
+"final": "https://www.psu.edu/news/research/story/penn-states-applied-research-laboratory-awarded-99-million-us-army-contract",
+"kw": {
+"99 million": true,
+"Army": true
+}
+},
+"https://news.uci.edu/2007/10/22/uc-irvine-israeli-university-engineering-exchange-program-established": {
+"code": 200,
+"final": "https://news.uci.edu/2007/10/22/uc-irvine-israeli-university-engineering-exchange-program-established/",
+"kw": {
+"Israel": true,
+"exchange": true
+}
+},
+"https://jpost.com/international/howard-university-head-blocks-divestiture-from-israel": {
+"code": 404,
+"final": "",
+"kw": {
+"Howard": false,
+"divest": false
+}
+},
+"https://www.jta.org/?p=415560": {
+"code": 200,
+"final": "https://www.jta.org/2007/03/16/default/no-divestment-for-howard-university",
+"kw": {
+"Howard": true,
+"divest": true
+}
+},
+"https://www.fau.edu/president/blog/blog-entry-060419/": {
+"code": 404,
+"final": "",
+"kw": {
+"Ariel": false,
+"Haifa": false
+}
+},
+"https://floridapolitics.com/archives/297318-mou-israel-florida-univ": {
+"code": 403,
+"final": "",
+"kw": {
+"Florida Atlantic": false,
+"Ariel": false
+}
+},
+"https://rollins.edu/study-abroad/semester-programs/tel-aviv-israel/": {
+"code": 200,
+"final": "https://rollins.edu/study-abroad/semester-programs/tel-aviv-israel/",
+"kw": {
+"Tel Aviv": true
+}
+},
+"https://reports.aashe.org/institutions/emory-university-ga/report/2024-10-09/PA/investment-finance/PA-10": {
+"code": 200,
+"final": "https://reports.aashe.org/accounts/login/?next=/institutions/emory-university-ga/report/2024-10-09/PA/investment-finance/PA-10/",
+"kw": {
+"carbon": false,
+"fossil": false
+}
+},
+"https://sustainability.emory.edu/programs/sustainable-investment/": {
+"code": 404,
+"final": "",
+"kw": {
+"carbon": false,
+"fossil": false
+}
+},
+"https://www.k-state.edu/today/announcement/?id=49013": {
+"code": 200,
+"final": "https://www.k-state.edu/today/announcement/?id=49013",
+"kw": {
+"Schlumberger": true
+}
+},
+"https://www.k-state.edu/president/communications/kstatecurrent/2018/09.05.18.html": {
+"code": 200,
+"final": "https://www.k-state.edu/president/communications/kstatecurrent/2018/09.05.18.html",
+"kw": {
+"Schlumberger": true
+}
+},
+"https://www1.wellesley.edu/news/2020/stories/node/173171": {
+"code": 403,
+"final": "",
+"kw": {
+"fossil": false
+}
+},
+"https://econnection.mst.edu/2021/01/20-million-grant-funds-steel-development-for-u-s-army/": {
+"code": 200,
+"final": "https://econnection.mst.edu/2021/01/20-million-grant-funds-steel-development-for-u-s-army/",
+"kw": {
+"20 million": true,
+"Army": true
+}
+},
+"https://www.dartmouth.edu/investments/docs/acir_response_dartmouth_divest_for_palestine_proposal_052025.pdf": {
+"code": 200,
+"final": "https://www.dartmouth.edu/investments/docs/acir_response_dartmouth_divest_for_palestine_proposal_052025.pdf",
+"kw": {
+"Lockheed": false
+}
+},
+"https://www.thedartmouth.com/article/2025/05/dartmouth-committee-unanimously-votes-against-advancing-divestment-proposal": {
+"code": 200,
+"final": "https://www.thedartmouth.com/article/2025/05/dartmouth-committee-unanimously-votes-against-advancing-divestment-proposal",
+"kw": {
+"Lockheed": true
+}
+},
+"https://theimpactnews.com/news/2022/09/28/techwise-the-impact-on-students": {
+"code": 200,
+"final": "https://theimpactnews.com/news/2022/09/28/techwise-the-impact-on-students/",
+"kw": {
+"TechWise": true,
+"Google": true
+}
+},
+"https://abroad.albany.edu/?p=10302": {
+"code": 404,
+"final": "",
+"kw": {
+"Hebrew University": false
+}
+},
+"https://www.kent.edu/globaleducation/education-abroad/education-abroad-programs?term=120488": {
+"code": 200,
+"final": "https://www.kent.edu/globaleducation/education-abroad/education-abroad-programs?term=120488",
+"kw": {
+"Haifa": false
+}
+},
+"https://rsu.edu/?p=8772": {
+"code": 404,
+"final": "",
+"kw": {
+"Google": false,
+"Pryor": false
+}
+},
+"https://www.reed.edu/international-programs/find-program/programs/isrl-hebrew-university.html": {
+"code": 200,
+"final": "https://www.reed.edu/international-programs/find-program/programs/isrl-hebrew-university.html",
+"kw": {
+"Hebrew University": true
+}
+},
+"https://inquirer.com/news/philadelphia/temple-university-police-palestinian-group-suspended-protests-20241002.html": {
+"code": 200,
+"final": "https://www.inquirer.com:443/news/philadelphia/temple-university-police-palestinian-group-suspended-protests-20241002.html",
+"kw": {
+"Temple": true
+}
+},
+"https://www.insidehighered.com/news/quick-takes/2024/10/03/temple-suspends-sjp-chapter-after-job-fair-protest": {
+"code": 200,
+"final": "https://www.insidehighered.com/news/quick-takes/2024/10/03/temple-suspends-sjp-chapter-after-job-fair-protest",
+"kw": {
+"Temple": true
+}
+},
+"https://temple-news.com/?p=130899": {
+"code": 403,
+"final": "",
+"kw": {
+"hijab": false
+}
+},
+"https://nbcphiladelphia.com/news/local/temple-suspends-pro-palestinian-group-after-4-arrested-during-protest-claims-of-police-brutality/3987831": {
+"code": 200,
+"final": "https://www.nbcphiladelphia.com/news/local/temple-suspends-pro-palestinian-group-after-4-arrested-during-protest-claims-of-police-brutality/3987831/",
+"kw": {
+"Temple": true
+}
+},
+"https://www.villanova.edu/villanova/facultycongress/resolutions.html": {
+"code": 404,
+"final": "",
+"kw": {
+"divest": false
+}
+},
+"https://wpln.org/?p=80162": {
+"code": 200,
+"final": "https://wpln.org/post/meharry-starts-sending-medical-students-back-to-fort-campbells-hospital/",
+"kw": {
+"Meharry": true,
+"Army": true
+}
+},
+"https://www.lamar.edu/engineering/electrical/faculty-and-staff/tokgoz/": {
+"code": 200,
+"final": "https://www.lamar.edu/engineering/electrical/faculty-and-staff/tokgoz/",
+"kw": {
+"Air Force": true
+}
+},
+"https://www.aol.com/chevron-continues-support-odessa-college-010200497.html": {
+"code": 404,
+"final": "",
+"kw": {
+"Chevron": false,
+"Automation": false
+}
+},
+"https://dallasnews.com/news/education/2024/05/08/ut-system-chairman-to-pro-palestinian-students-divestment-not-an-option": {
+"code": 200,
+"final": "https://www.dallasnews.com/news/education/2024/05/08/ut-system-chairman-to-pro-palestinian-students-divestment-not-an-option",
+"kw": {
+"Eltife": false,
+"not an option": false
+}
+},
+"https://www.aol.com/ut-system-chairman-kevin-eltife-152223868.html": {
+"code": 404,
+"final": "",
+"kw": {
+"Eltife": false,
+"not an option": false
+}
+},
+"https://oit.utdallas.edu/about/innovation-cloud-platform-services/cloud-center-of-excellence": {
+"code": 404,
+"final": "",
+"kw": {
+"AWS": false
+}
+},
+"https://www.utsa.edu/today/2020/10/story/raytheon-grant-ai-malicious-attacks.html": {
+"code": 200,
+"final": "https://news.utsa.edu/",
+"kw": {
+"Raytheon": false
+}
+},
+"https://catalog.whitman.edu/offcampus-studies": {
+"code": 404,
+"final": "",
+"kw": {
+"Hebrew University": false
+}
+}
+}

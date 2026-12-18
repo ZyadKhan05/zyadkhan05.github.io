@@ -1,0 +1,58 @@
+name: Request a correction
+description: Tell us a listing on the Palestine Divestment Map is wrong, out of date or badly sourced
+title: "Correction: "
+labels: ["correction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A listing means we found a public source for a tie. It is not a claim that the school or anyone named broke a law or did anything wrong. If a listing is wrong, out of date, or its source doesn't say what we say it does, tell us here and we'll fix or remove it.
+
+        Issues are public. To ask privately, email divest.usm@proton.me instead.
+  - type: input
+    id: school_id
+    attributes:
+      label: School ID
+      description: Filled in for you when you use the link on a school's page. Otherwise leave blank and give the school name.
+    validations:
+      required: false
+  - type: input
+    id: school
+    attributes:
+      label: School name
+    validations:
+      required: true
+  - type: input
+    id: listing
+    attributes:
+      label: Which listing
+      description: The tie's title as shown on the map, or "board check" or "closed status".
+    validations:
+      required: true
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What's wrong
+      options:
+        - The fact is wrong
+        - It was true but is out of date (for example, a trustee left the board)
+        - The source doesn't support it
+        - The source link is broken
+        - Wrong category or evidence level
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Details
+      description: What should it say instead?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Supporting links
+      description: Optional. Public https links that show the correct information, one per line.
+    validations:
+      required: false

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Palestine Divestment Map</title>
-<meta name="claude:search" content="An interactive map of US four-year colleges and universities showing each school's documented ties to weapons makers, military funding, policing, big tech and israeli institutions. Filter by category, evidence level, state or school type, then open a school to see its sourced ties and board check. A searchable research map and database.">
+<meta name="description" content="An interactive map of US four-year colleges and universities showing each school's documented ties to weapons makers, military funding, policing, big tech and israeli institutions. Filter by category, evidence level, state or school type, then open a school to see its sourced ties and board check. A searchable research map and database.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
@@ -437,12 +437,7 @@ const $=s=>document.querySelector(s);
   const sync=()=>{document.documentElement.style.setProperty('--headerH',Math.ceil(hdr.getBoundingClientRect().height)+'px');fitBar()};window.addEventListener('resize',fitBar);
   sync();if(window.ResizeObserver)new ResizeObserver(sync).observe(hdr);else window.addEventListener('resize',sync);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(sync).catch(()=>{});})();
-let dlP=null;
-async function saveFile(filename,data,mime){
-  if(window.claude&&window.claude.use){
-    try{dlP=dlP||window.claude.use('downloads');const dl=await dlP;
-      if(dl){try{await dl.save({filename,data});return true}catch(e){return false}}}catch(e){}
-  }
+function saveFile(filename,data,mime){
   try{const blob=data instanceof Blob?data:new Blob([data],{type:mime||'application/octet-stream'});
     const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);return true}
   catch(e){return false}

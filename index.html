@@ -352,6 +352,7 @@ svg{display:block;width:100%;height:100%}
         <div><span class="dot cl"></span>Closed school, not counted</div>
       </div>
       <p class="small" style="margin-top:10px">Gray means nobody has checked yet, not that the school is clear. A ring means the check is partial, such as a board reviewed by names only. Dot size follows DoD awards, FY2021-25.</p>
+      <p class="small" style="margin-top:8px">A listing means we found a public source for a tie, not that the school or anyone named did anything wrong. Something wrong or out of date? Open the school and press Request a correction.</p>
     </div>
     <div class="introBanner" id="introBanner" hidden role="status">
       <p><b>Gray dots aren't "clear."</b> They mean nobody has researched that school yet. <button class="linklike" id="introLegend" type="button">See what each color means</button></p>
@@ -408,7 +409,7 @@ svg{display:block;width:100%;height:100%}
 
 <script>
 async function boot(){
-const BUILD='20261218a';
+const BUILD='20261218b';
 const [DATA,STATES]=await Promise.all([
   fetch('schools.json?v='+BUILD,{cache:'no-cache'}).then(r=>r.json()),
   fetch('states.json?v='+BUILD).then(r=>r.json())
@@ -469,6 +470,7 @@ const compareSet=new Set();
 const listSet=new Set();
 function nearestIds(d,n){if(d.la==null||d.lo==null)return[];return DATA.filter(x=>x.id!==d.id&&x.la!=null&&x.lo!=null).map(x=>({id:x.id,dist:haversine(d.la,d.lo,x.la,x.lo)})).sort((a,b)=>a.dist-b.dist).slice(0,n).map(o=>o.id)}
 function notifyHref(d){const body='Please email me when '+d.n+' ('+d.c+', '+d.s+') has been researched.\n\nMy email: \n';return 'mailto:divest.usm@proton.me?subject='+encodeURIComponent('Notify me when researched: '+d.n)+'&body='+encodeURIComponent(body)}
+function correctionFormHref(d){return 'https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=correction.yml'+'&title='+encodeURIComponent('Correction: '+d.n)+'&school_id='+encodeURIComponent(d.id)+'&school='+encodeURIComponent(d.n)}
 function correctionHref(d){const body='School: '+d.n+' ('+d.c+', '+d.s+')\nLink: '+location.origin+location.pathname+'#school-'+d.id+'\n\nWhat looks wrong:\n';return 'mailto:divest.usm@proton.me?subject='+encodeURIComponent('Correction: '+d.n)+'&body='+encodeURIComponent(body)}
 function suggestTieHref(d){return 'https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=suggest-tie.yml'+'&title='+encodeURIComponent('Suggest a tie: '+d.n)+'&school_id='+encodeURIComponent(d.id)+'&school='+encodeURIComponent(d.n)}
 function panelFooter(d){
@@ -476,7 +478,8 @@ function panelFooter(d){
   return '<div class="actions" style="margin-top:14px"><button class="btn" id="exCopy">Copy record</button><button class="btn" id="embedBtn">Embed</button></div>'+
    '<div class="cmpRow"><button class="cmpToggle" id="cmpToggle" data-id="'+d.id+'" aria-pressed="'+has+'"'+(full?' disabled title="Compare up to 3 schools at a time"':'')+'>'+(has?'✓ Added to compare':full?'Compare is full (3 max)':'+ Add to compare')+'</button>'+
    (d.la!=null&&d.lo!=null?'<button class="cmpToggle" id="cmpNear" data-id="'+d.id+'">Compare to 2 nearest</button>':'')+'</div>'+
-   '<p class="small" style="margin-top:10px"><a href="'+correctionHref(d)+'">Something wrong here? Tell us.</a> · <a href="'+suggestTieHref(d)+'" target="_blank" rel="noopener">Suggest a tie</a></p>';
+   '<p class="small" style="margin-top:10px">A listing means we found a public source for a tie, not that the school or anyone named did anything wrong.</p>'+
+   '<p class="small" style="margin-top:4px"><a href="'+correctionFormHref(d)+'" target="_blank" rel="noopener">Request a correction</a> · <a href="'+correctionHref(d)+'">Email us</a> · <a href="'+suggestTieHref(d)+'" target="_blank" rel="noopener">Suggest a tie</a></p>';
 }
 function updateListBtnBadge(){const b=$('#listBtn');if(!b)return;b.textContent='List'+(compareSet.size?' ('+compareSet.size+')':'');const m=$('#menuList');if(m)m.textContent=b.textContent}
 function toggleCompare(id){if(compareSet.has(id))compareSet.delete(id);else if(compareSet.size<3)compareSet.add(id);updateListBtnBadge();if(state.sel===id)panel(byId[id]);renderCompareBar()}
@@ -921,7 +924,7 @@ $('#nearBtn').onclick=()=>{
 })();
 
 // method modal
-function contactLinks(){const gh='https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=suggest-tie.yml';return '<p class="small" style="margin-top:18px"><a href="mailto:divest.usm@proton.me?subject='+encodeURIComponent('Map feedback')+'">Something wrong here? Tell us.</a> · <a href="'+gh+'" target="_blank" rel="noopener">Suggest a tie</a></p>'}
+function contactLinks(){const gh='https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=';return '<p class="small" style="margin-top:18px"><a href="'+gh+'correction.yml" target="_blank" rel="noopener">Request a correction</a> · <a href="mailto:divest.usm@proton.me?subject='+encodeURIComponent('Map feedback')+'">Email us</a> · <a href="'+gh+'suggest-tie.yml" target="_blank" rel="noopener">Suggest a tie</a></p>'}
 $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Method and sources</h2>
 <h3>Coverage</h3><div>${statsHTML()}</div>
 <p>This map covers the ${DATA.length} public, private nonprofit and private for-profit four-year, degree-granting US institutions (${DATA.filter(d=>d.ctl==='private').length} nonprofit, ${DATA.filter(d=>d.ctl==='forprofit').length} for-profit) in the federal IPEDS directory (2023). ${DATA.length-OPEN.length} of them have closed since and are marked closed and left out of the counts. Of the ${OPEN.length} still open, ${OPEN.filter(d=>d.st==='pilot').length} have been researched by hand and ${OPEN.filter(d=>d.st==='awards').length} more have federal award data only. A school marked partly checked had part of its review done, often a board reviewed by names only, so nothing found there is not a clear result. All 50 states have award data; hand research went region by region and is deepest at research universities. Every tie on the map links to its sources.</p>
@@ -942,6 +945,7 @@ $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Met
 <li>Award totals match on recipient name. They can include affiliated entities (for example a university health center) or miss separate research foundations. UC and Wisconsin figures are by campus where the filer allows it, otherwise by system.</li>
 <li>Many tie sources are system-wide (for example the SUNY Research Foundation) and are marked as leads when the campus is unconfirmed.</li>
 <li>Territories are searchable but not drawn.</li></ul>
+<h3>Corrections</h3><p>A listing means we found a public source tying the school to one of these categories. It is not a claim that the school, its trustees or anyone named broke a law or did anything wrong. If a listing is wrong, out of date or not backed by its source, request a correction on GitHub or email divest.usm@proton.me. We check each request against the source and fix, downgrade or remove the listing.</p>
 <h3>Framework</h3><p>The tie categories follow National Students for Justice in Palestine, <i>The University and the Reproduction of Capitalist-Imperialist Society</i> (2025): research funding by the military and defense firms, university-affiliated labs, partnerships with israeli institutions, and endowment holdings. We added boards, campus recruiting and trips, tech contracts, policing and ICE, fossil fuels, lobbying, and federal grants tied to israel.</p>
 ${contactLinks()}
 <p><button class="btn" id="mclose">Close</button></p>`;

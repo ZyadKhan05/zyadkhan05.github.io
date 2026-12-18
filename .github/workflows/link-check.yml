@@ -11,10 +11,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/check_links.py
+      - run: if [ -f linkcheck.json ]; then python3 scripts/check_links2.py; else python3 scripts/check_links.py; fi
       - run: |
           git config user.name "Zyad Khan"
           git config user.email "74572665+ZyadKhan05@users.noreply.github.com"
-          git add linkcheck.json
+          git add linkcheck*.json
           git commit -m "Link check results"
           git push

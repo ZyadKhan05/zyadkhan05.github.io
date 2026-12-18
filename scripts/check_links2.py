@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Second pass on links with no archived copy: retry and search the full archive index."""
-import json, time, urllib.request, urllib.parse, urllib.error, ssl
+import json, time, threading, urllib.request, urllib.parse, urllib.error, ssl
 from concurrent.futures import ThreadPoolExecutor
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
 H = {"User-Agent": UA, "Accept": "*/*"}
@@ -28,29 +28,33 @@ def variants(u):
     else: vs.append("www." + p.netloc + p.path)
     if p.path.endswith("/"): vs.append(p.netloc + p.path.rstrip("/"))
     else: vs.append(p.netloc + p.path + "/")
-    return list(dict.fromkeys(vs))
+    return list(dict.fromkeys(vs))[:3]
 
 def cdx(u):
     for v in variants(u):
         q = "https://web.archive.org/cdx/search/cdx?" + urllib.parse.urlencode(
             {"url": v, "output": "json", "filter": "statuscode:200", "limit": "-3", "fl": "timestamp,original"})
-        for a in range(3):
+        for a in range(2):
+            if time.time() > DEADLINE: return None
             try:
-                _, _, b = get(q, 60)
+                _, _, b = get(q, 25)
                 rows = json.loads(b or b"[]")
                 if len(rows) > 1:
                     ts, orig = rows[-1]
                     return {"url": "https://web.archive.org/web/%s/%s" % (ts, orig), "ts": ts}
                 break
             except Exception:
-                time.sleep(6 * (a + 1))
-        time.sleep(1)
+                time.sleep(4)
+        time.sleep(0.5)
     return None
 
+DEADLINE = time.time() + 25 * 60
 out = {}
 def run(u):
-    out[u] = {"recheck": recheck(u), "cdx": cdx(u)}
-with ThreadPoolExecutor(4) as ex:
+    rc = recheck(u)
+    out[u] = {"recheck": rc, "cdx": None if str(rc.get("code","")).startswith("2") else cdx(u)}
+    print(len(out), flush=True)
+with ThreadPoolExecutor(8) as ex:
     list(ex.map(run, todo))
 json.dump(out, open("linkcheck2.json", "w"), indent=0, sort_keys=True)
 print(sum(1 for v in out.values() if v["cdx"]), "found in archive;",

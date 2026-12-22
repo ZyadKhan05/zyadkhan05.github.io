@@ -312,6 +312,24 @@ svg{display:block;width:100%;height:100%}
   .actions .btn{min-height:40px;padding:7px 12px;font-size:12px}
 }
 @media (prefers-reduced-motion:no-preference){.pin{transition:opacity .15s}}
+/* printable fact sheet: always black on white, hidden on screen but laid out so it can be measured */
+#factsheet{position:absolute;left:-10000px;top:0;width:700px;background:#fff;color:#000;line-height:1.3;font-family:Arial,Helvetica,sans-serif}
+#factsheet *{margin:0;padding:0}
+#factsheet a{color:#0645ad;overflow-wrap:anywhere}
+#factsheet h1{font-size:20px;line-height:1.15}
+#factsheet h2{font-size:1.05em;border-bottom:1px solid #000;margin:.7em 0 .15em;break-after:avoid}
+#factsheet .fsKick{font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+#factsheet .fsBody.two{column-count:2;column-gap:20px}
+#factsheet .fsTie{break-inside:avoid;margin-top:.35em;overflow-wrap:anywhere}
+#factsheet .fsSrc{font-size:.9em;color:#333}
+#factsheet .fsFoot{border-top:2px solid #000;margin-top:.8em;padding-top:.4em}
+@media screen{#factsheet{visibility:hidden}}
+@page{margin:12mm}
+@media print{
+  html.fs-print,html.fs-print body{height:auto!important;overflow:visible!important;background:#fff!important;color-scheme:light}
+  html.fs-print body>:not(#factsheet){display:none!important}
+  html.fs-print #factsheet{position:static}
+}
 </style>
 
 <a href="#map" class="skiplink">Skip to map</a>
@@ -704,7 +722,54 @@ async function buildDocxBlob(d){
   zip.file('_rels/.rels',rootRels);
   zip.file('word/document.xml',documentXml);
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
+// one-page printable fact sheet. Leads are left off.
+const PAGE_TITLE=document.title,SITE=(document.querySelector('link[rel=canonical]')||{}).href||location.origin+location.pathname;
+const SHEET_H=920; // px that fit on one Letter or A4 page inside the margins
+function clearSheet(){const el=$('#factsheet');if(!el)return;el.remove();document.documentElement.classList.remove('fs-print');document.title=PAGE_TITLE}
+addEventListener('afterprint',()=>{document.title=PAGE_TITLE});
+function sheetHTML(d,o){
+  const ties=(d.ties||[]).filter(t=>t.tier!=='lead').sort((a,b)=>TIER[b.tier].r-TIER[a.tier].r),leads=(d.ties||[]).length-ties.length;
+  const shown=ties.slice(0,o.max),more=ties.length-shown.length;
+  const link=SITE+'#school-'+d.id;
+  const a=(url,text)=>'<a href="'+esc(url)+'">'+esc(text)+'</a>';
+  const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+  const src=t=>{const l=o.oneSrc?t.src.slice(0,1):t.src;return l.map(s=>s.url?a(s.url,host(s.url)):esc(s.label)).join(', ')+(t.src.length>l.length?', +'+(t.src.length-l.length)+' on the map':'')};
+  const status=ties.length?'Ties found in '+d.nc+(d.nc>1?' categories. A tie can be listed under more than one.':' category.')
+    :d.st==='queued'?'Not yet researched. This is not a finding of no ties.'
+    :d.st==='awards'?'Not yet researched by hand. This is not a finding of no ties.'
+    :d.scope!=='full'?'Partly checked, no documented or reported ties so far. Not a clear result.'
+    :'No documented or reported ties found in sources checked.';
+  let h='<div class="fsKick">Palestine Divestment Map · School fact sheet</div><h1>'+esc(d.n)+'</h1><p>'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.closed?' · '+esc(closedTxt(d)):'')+'</p><p><b>'+status+'</b></p>';
+  if(d.st!=='queued'&&!d.nomatch)h+='<p>Federal awards, FY2021-25 (USAspending.gov): DoD '+money(d.dod)+', DHS '+money(d.dhs)+'.</p>';
+  h+='<div class="fsBody'+(o.cols>1?' two':'')+'">';
+  CATS.forEach(c=>{const ts=shown.filter(t=>t.cat===c.k);if(!ts.length)return;
+    h+='<h2>'+esc(c.n)+'</h2>'+ts.map(t=>'<div class="fsTie"><p><b>'+TIER[t.tier].n+':</b> '+esc(t.title)+'</p>'+(o.detail?'<p>'+esc(t.detail)+'</p>':'')+'<p class="fsSrc">Source: '+src(t)+'</p></div>').join('')});
+  const bb=d.bb,partial=d.scope==='partial',rest=partial?' The rest of the board has not been fully screened.':'';
+  const board=!bb||!bb.checked||d.scope==='none'?'Not yet checked.'
+    :ties.some(t=>t.cat==='board')?'Ties found, counted under Board of butchers.'+rest
+    :(d.ties||[]).some(t=>t.cat==='board'&&t.tier==='lead')?'No confirmed ties, only unconfirmed leads.'+rest
+    :partial?'Partial check: no ties found among the names reviewed so far. Not a clear result.'
+    :'No ties found among the board, president and notable faculty reviewed.';
+  h+='<h2>Board check</h2><p>'+board+'</p>'+(bb&&bb.president?'<p>President/Chancellor: '+esc(bb.president)+'</p>':'')+(bb&&bb.src?'<p class="fsSrc">Board roster: '+a(bb.src,host(bb.src))+'</p>':'');
+  h+='</div><div class="fsFoot">';
+  if(more)h+='<p><b>'+more+' more tie'+(more>1?'s are':' is')+' listed on the map.</b></p>';
+  if(leads)h+='<p>'+leads+' unconfirmed lead'+(leads>1?'s are':' is')+' left off this sheet.</p>';
+  h+='<p>A listing means we found a public source for a tie, not that the school or anyone named did anything wrong. A missing item means not found or not checked, never clear.</p>';
+  h+='<p><b>Full record and sources: '+a(link,link.replace(/^https?:\/\//,''))+'</b></p><p>Printed '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' · Data updated '+UPDATED+'</p></div>';
+  return h}
+function buildSheet(d){
+  clearSheet();
+  const el=document.createElement('div');el.id='factsheet';document.body.appendChild(el);
+  const n=(d.ties||[]).filter(t=>t.tier!=='lead').length,o={max:n,oneSrc:false};
+  const draw=()=>{el.style.fontSize=o.fs+'px';el.innerHTML=sheetHTML(d,o)},fits=()=>el.offsetHeight<=SHEET_H;
+  // roomiest layout that fits; then fewer source links, then fewer ties
+  for(const [fs,cols,detail] of [[12,1,true],[11,1,true],[11,1,false],[10,2,false],[9,2,false],[8,2,false]]){Object.assign(o,{fs,cols,detail});draw();if(fits())return el}
+  o.oneSrc=true;draw();
+  while(!fits()&&o.max>1){o.max--;draw()}
+  return el}
+function printSheet(d){buildSheet(d);document.documentElement.classList.add('fs-print');document.title=d.n+' - fact sheet';window.print()}
 function bindExport(d){const b=$('#exCopy'),c=$('#exDl'),sh=$('#shareBtn'),cmp=$('#cmpToggle'),em=$('#embedBtn');if(!b)return;
+  const fb=$('#factBtn');if(fb)fb.onclick=()=>printSheet(d);
   const cn=$('#cmpNear');
   if(cn)cn.onclick=()=>{
     const ids=nearestIds(d,2);
@@ -752,10 +817,11 @@ function bbHTML(d){if(!d.bb)return'';const bb=d.bb,sc=d.scope;let h='';
   }
   return h+'</div>';}
 function panel(d){
+  clearSheet();
   const P=$('#panel');
   if(!d){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h4>School detail</h4><p class="empty">Select a dot on the map or search for a school. Larger dots received more Department of Defense funding. Gray dots have not been researched yet, and that is not a finding.</p><p class="small">'+OPEN.filter(x=>x.st==='pilot').length+' of '+OPEN.length+' open 4-year schools researched by hand; '+OPEN.filter(x=>x.st==='awards').length+' more have award data only.</p>';return}
   let h='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.r1?' · research university':'')+'</div>';
-  h+='<div class="actions"><button class="btn" id="exDl">Download .docx</button><button class="btn" id="shareBtn">Share</button></div>';
+  h+='<div class="actions"><button class="btn" id="factBtn">Print fact sheet</button><button class="btn" id="exDl">Download .docx</button><button class="btn" id="shareBtn">Share</button></div>';
   if(d.closed){const cs=(d.closed.src||[])[0];h+='<div><span class="badge sum closed">'+esc(closedTxt(d))+'</span></div><p class="small" style="margin-top:0">This school has closed, so it is left out of the map\'s counts. Its record stays here for reference.'+(cs&&cs.url?' Source: <a href="'+esc(cs.url)+'" target="_blank" rel="noopener noreferrer">'+esc(cs.label)+'</a>.':'')+'</p>';}
   if(d.st==='queued'){
     const cc=d.cc||[];
@@ -777,7 +843,7 @@ function panel(d){
   P.innerHTML=h+panelFooter(d);bindExport(d);P.scrollTop=0;}
 let sheetEl=null;
 function openSheet(el){if(sheetEl&&sheetEl!==el)sheetEl.classList.remove('open');sheetEl=el;el.classList.add('open');$('#sheetbd').hidden=false;requestAnimationFrame(()=>$('#sheetbd').classList.add('open'));if(!$('#introBanner').hidden)dismissIntro()}
-function closeSheet(){if(sheetEl)sheetEl.classList.remove('open');sheetEl=null;$('#sheetbd').classList.remove('open');$('#sheetbd').hidden=true}
+function closeSheet(){clearSheet();if(sheetEl)sheetEl.classList.remove('open');sheetEl=null;$('#sheetbd').classList.remove('open');$('#sheetbd').hidden=true}
 $('#panel').addEventListener('click',e=>{if(e.target.closest('#pclose'))closeSheet()});
 $('#railClose').onclick=closeSheet;
 $('#filterToggle').onclick=()=>{$('#rail').classList.contains('open')?closeSheet():openSheet($('#rail'))};

@@ -442,14 +442,21 @@ svg{display:block;width:100%;height:100%}
 <script>
 async function boot(){
 const BUILD='20261218b';
-const [DATA,STATES]=await Promise.all([
+// date of the last commit that changed schools.json, so nobody has to edit it by hand.
+// If GitHub doesn't answer within 3s (or rate-limits), the date is left out.
+const dataDate=Promise.race([
+  fetch('https://api.github.com/repos/zyadkhan05/zyadkhan05.github.io/commits?path=schools.json&per_page=1')
+    .then(r=>r.json()).then(c=>new Date(c[0].commit.committer.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})),
+  new Promise(r=>setTimeout(r,3000,''))
+]).catch(()=>'');
+const [DATA,STATES,UPDATED]=await Promise.all([
   fetch('schools.json?v='+BUILD,{cache:'no-cache'}).then(r=>r.json()),
-  fetch('states.json?v='+BUILD).then(r=>r.json())
+  fetch('states.json?v='+BUILD).then(r=>r.json()),
+  dataDate
 ]);
 
 
 
-const UPDATED='Dec 18, 2026';
 const CHANGELOG=[];
 const SN={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',PR:'Puerto Rico',GU:'Guam',VI:'Virgin Islands',AS:'American Samoa',MP:'Northern Mariana Islands',FM:'Micronesia',MH:'Marshall Islands'};
 const CATS=[
@@ -679,7 +686,7 @@ function tieHTML(t){const T=TIER[t.tier];
 const AF=n=>encodeURIComponent(n);
 function exportLines(d){
   const L=[];const w=d.w?'https://'+d.w.replace(/^https?:\/\//,''):'';
-  L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map (data updated '+UPDATED+'). Status: '+({pilot:'researched',awards:'award data only',queued:'not yet researched'})[d.st]+(d.closed?'. '+closedTxt(d)+', not counted on the map':'')+'. A missing item means not found or not checked, never clear.','');
+  L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map'+(UPDATED?' (data updated '+UPDATED+')':'')+'. Status: '+({pilot:'researched',awards:'award data only',queued:'not yet researched'})[d.st]+(d.closed?'. '+closedTxt(d)+', not counted on the map':'')+'. A missing item means not found or not checked, never clear.','');
   if(d.st!=='queued'){L.push('## Federal awards (USAspending.gov, FY2021-25)','',d.nomatch?'No awards found under this school\'s own name (not a finding of zero).':'DoD: '+money(d.dod)+' | DHS: '+money(d.dhs),'');
     const sub=Object.entries(d.sub||{});sub.forEach(([n,v])=>L.push('- '+n+': '+money(v)));
     if((d.rec||[]).length)L.push('','Matched recipient names (name-matched, may include affiliates): '+d.rec.join('; '));L.push('')}
@@ -755,7 +762,7 @@ function sheetHTML(d,o){
   if(more)h+='<p><b>'+more+' more tie'+(more>1?'s are':' is')+' listed on the map.</b></p>';
   if(leads)h+='<p>'+leads+' unconfirmed lead'+(leads>1?'s are':' is')+' left off this sheet.</p>';
   h+='<p>A listing means we found a public source for a tie, not that the school or anyone named did anything wrong. A missing item means not found or not checked, never clear.</p>';
-  h+='<p><b>Full record and sources: '+a(link,link.replace(/^https?:\/\//,''))+'</b></p><p>Printed '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' · Data updated '+UPDATED+'</p></div>';
+  h+='<p><b>Full record and sources: '+a(link,link.replace(/^https?:\/\//,''))+'</b></p><p>Printed '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+(UPDATED?' · Data updated '+UPDATED:'')+'</p></div>';
   return h}
 function buildSheet(d){
   clearSheet();
@@ -836,10 +843,10 @@ function panel(d){
   if(sub.length) h+='<div class="bars">'+sub.map(([n,v])=>'<div class="bar"><span>'+esc(n.replace('Department of the ','').replace('Defense Advanced Research Projects Agency','DARPA'))+'</span><em>'+money(v)+'</em></div><div class="bar" style="margin-top:-3px"><div><i style="width:'+(100*v/mx)+'%"></i></div><span></span></div>').join('')+'</div>';
   }
   if(!d.nomatch)h+='<div class="small" style="margin-top:4px">Matched recipients: '+esc((d.rec||[]).join('; '))+'. Totals are name-matched and may include affiliated entities or miss research foundations.</div>';
-  if(d.st==='awards'){h+=bbHTML(d)+'<p class="none" style="margin-top:14px">This school was checked in every systematic category sweep below (web search across the full ~2,821-school dataset), but has not had the deeper hand review (full governing-board roster, etc.) that "researched" schools get. A missing tie in a category means none was found in that sweep, not that it was skipped.</p>'+(d.w?'<p><a href="https://'+esc(d.w.replace(/^https?:\/\//,''))+'" target="_blank" rel="noopener noreferrer">School website</a></p>':'');h+=categoriesHTML(d);P.innerHTML=h+'<div class="small">Source: USAspending.gov. Last updated '+UPDATED+'.</div>'+panelFooter(d);bindExport(d);return}
+  if(d.st==='awards'){h+=bbHTML(d)+'<p class="none" style="margin-top:14px">This school was checked in every systematic category sweep below (web search across the full ~2,821-school dataset), but has not had the deeper hand review (full governing-board roster, etc.) that "researched" schools get. A missing tie in a category means none was found in that sweep, not that it was skipped.</p>'+(d.w?'<p><a href="https://'+esc(d.w.replace(/^https?:\/\//,''))+'" target="_blank" rel="noopener noreferrer">School website</a></p>':'');h+=categoriesHTML(d);P.innerHTML=h+'<div class="small">Source: USAspending.gov.'+(UPDATED?' Last updated '+UPDATED+'.':'')+'</div>'+panelFooter(d);bindExport(d);return}
   h+=bbHTML(d);
   h+=categoriesHTML(d);
-  h+='<div class="small">Source: USAspending.gov for award totals; each tie lists its own sources. Last updated '+UPDATED+'.</div>';
+  h+='<div class="small">Source: USAspending.gov for award totals; each tie lists its own sources.'+(UPDATED?' Last updated '+UPDATED+'.':'')+'</div>';
   P.innerHTML=h+panelFooter(d);bindExport(d);P.scrollTop=0;}
 let sheetEl=null;
 function openSheet(el){if(sheetEl&&sheetEl!==el)sheetEl.classList.remove('open');sheetEl=el;el.classList.add('open');$('#sheetbd').hidden=false;requestAnimationFrame(()=>$('#sheetbd').classList.add('open'));if(!$('#introBanner').hidden)dismissIntro()}

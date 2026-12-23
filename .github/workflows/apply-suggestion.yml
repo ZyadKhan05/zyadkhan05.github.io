@@ -17,6 +17,7 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           DATA_PATH: ${{ vars.MAP_DATA_PATH || 'schools.json' }}
+          ERROR_FILE: ${{ runner.temp }}/suggestion-error.md
         run: python3 scripts/apply_suggestion.py
       - name: Open a pull request
         env:
@@ -35,4 +36,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: gh issue comment "$ISSUE_NUMBER" --body "This suggestion couldn't be added automatically. Check the school ID, category and source links, then re-apply the approved label."
+          ERROR_FILE: ${{ runner.temp }}/suggestion-error.md
+        run: |
+          if [ -s "$ERROR_FILE" ]; then
+            gh issue comment "$ISSUE_NUMBER" --body-file "$ERROR_FILE"
+          else
+            gh issue comment "$ISSUE_NUMBER" --body "This suggestion couldn't be added automatically. Check the workflow run, then re-apply the approved label."
+          fi

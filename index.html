@@ -574,7 +574,7 @@ const TB=d3.geoMercator().center([-96,38.5]).scale(850).translate([487.5,305]);
 DATA.forEach(d=>{d.p2=(d.lo!=null&&d.la!=null)?TB([d.lo,d.la]):null});
 const pos=d=>mode==='sat'?d.p2:d.p;
 const pts=DATA.filter(d=>d.p||d.p2).sort((a,b)=>(a.st==='pilot')-(b.st==='pilot')||a.dod-b.dod);
-let k=1;
+let k=1,sizedK=1; // sizedK is the zoom level the dots were last sized for
 function pinClass(d){return 'pin'+(d.closed?' cl':d.chk==='ties'?'':d.st==='awards'?' a':d.st!=='pilot'?' q':d.chk==='partial'?' pt':'')+(d.id===state.sel?' sel':'')}
 const pins=g.selectAll('circle').data(pts,d=>d.id).join('circle')
  .attr('class',pinClass).attr('cx',d=>pos(d)?pos(d)[0]:0).attr('cy',d=>pos(d)?pos(d)[1]:0).attr('display',d=>pos(d)?null:'none')
@@ -596,7 +596,9 @@ function tip(e,d){const t=$('#tip'),r=$('.mapwrap').getBoundingClientRect();
   t.innerHTML='<b>'+esc(d.n)+'</b><span>'+esc(d.c)+', '+esc(d.s)+' · '+esc(tipSummary(d))+'</span>';
   t.hidden=false;let x=e.clientX-r.left+14,y=e.clientY-r.top+14;if(x>r.width-250)x-=270;if(y>r.height-70)y-=70;t.style.left=x+'px';t.style.top=y+'px'}
 const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[-160,-160],[1135,770]]).on('zoom',e=>{k=e.transform.k;g.attr('transform',e.transform);if(mode==='sat')updateTiles(e.transform);
-  pins.attr('r',d=>rOf(d)/Math.sqrt(k)).attr('stroke-width',d=>(d.id===state.sel?2:.6)/Math.sqrt(k))});
+  if(k>sizedK*1.5||k<sizedK/1.5)sizePins()}).on('end',sizePins);
+// Resizing every dot is the slow part of zooming, so do it only every 1.5x of zoom and when the zoom stops.
+function sizePins(){if(k===sizedK)return;sizedK=k;const s=Math.sqrt(k);pins.attr('r',d=>rOf(d)/s)}
 svg.call(zoom);
 $('#zin').onclick=()=>svg.transition().duration(250).call(zoom.scaleBy,1.7);
 $('#zout').onclick=()=>svg.transition().duration(250).call(zoom.scaleBy,1/1.7);
@@ -901,7 +903,7 @@ $('#railClose').onclick=closeSheet;
 $('#filterToggle').onclick=()=>{$('#rail').classList.contains('open')?closeSheet():openSheet($('#rail'))};
 $('#sheetbd').onclick=closeSheet;
 function select(id){state.sel=id;const d=byId[id];
-  pins.classed('sel',x=>x.id===id).attr('stroke-width',x=>(x.id===id?2:.6)/Math.sqrt(k));
+  pins.classed('sel',x=>x.id===id);
   pins.filter(x=>x.id===id).raise();
   panel(d);try{history.replaceState(null,'',location.pathname+location.search+'#school-'+id)}catch(e){location.hash='school-'+id}
   $('#tip').hidden=true;openSheet($('#panel'));

@@ -23,4 +23,5 @@ Something wrong or does not take a submission, please open an issue.
 
 - `index.html`: the map
 - `schools.json`: one school per line
+- `map.json`: `schools.json` without the long text, so the map loads fast. Don't edit it; a GitHub Action rebuilds it when `schools.json` changes (or run `python3 scripts/build_map.py`)
 - `states.json`: state shapes

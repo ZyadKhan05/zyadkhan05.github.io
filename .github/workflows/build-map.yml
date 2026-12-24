@@ -1,0 +1,29 @@
+name: Rebuild map data
+on:
+  push:
+    branches: [main]
+    paths: [schools.json, scripts/build_map.py]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: build-map
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/build_map.py
+      - name: Save and republish if it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain map.json)" ]; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add map.json
+          git commit -qm "Rebuild map data"
+          git push || { git pull --rebase && git push; }
+          # A push made by a workflow doesn't republish the site by itself.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

@@ -22,8 +22,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <script>
 // Start the data download now, alongside the libraries below, not after them.
+// map.json is schools.json without the long text (see scripts/build_map.py); the full file follows once the map is drawn.
 const BUILD='20261218b';
-const early=[fetch('schools.json?v='+BUILD,{cache:'no-cache'}),fetch('states.json?v='+BUILD)];
+const getJSON=(f,o)=>fetch(f+'?v='+BUILD,o).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.json()});
+const early=[getJSON('map.json',{cache:'no-cache'}).catch(()=>getJSON('schools.json',{cache:'no-cache'})),getJSON('states.json')];
 early.forEach(p=>p.catch(()=>{}));
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
@@ -71,7 +73,7 @@ header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));righ
 .brand b{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:-.015em}
 .brand span em.flagN,#sub em.flagN{font-style:normal;color:#ff5a5a}
 .brand span{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-top:4px}
-.search{display:flex;align-items:stretch;gap:6px;flex:1 1 300px;max-width:520px;min-width:0}
+.search{display:flex;align-items:stretch;gap:6px;flex:1 1 300px;min-width:0}
 .searchBox{position:relative;flex:1;min-width:0}
 .searchBox input{width:100%;height:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 13px;outline-offset:0;transition:border-color .15s,box-shadow .15s}
 .iconBtn{flex:0 0 auto;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:0 12px;cursor:pointer;color:inherit;font-size:12.5px;font-weight:500;white-space:nowrap}
@@ -452,7 +454,7 @@ async function boot(){
 let UPDATED='';
 fetch('https://api.github.com/repos/zyadkhan05/zyadkhan05.github.io/commits?path=schools.json&per_page=1')
   .then(r=>r.json()).then(c=>{UPDATED=new Date(c[0].commit.committer.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}).catch(()=>{});
-const [DATA,STATES]=await Promise.all(early.map(p=>p.then(r=>r.json())));
+const [DATA,STATES]=await Promise.all(early);
 
 
 
@@ -488,7 +490,7 @@ const svg=d3.select('#map'), g=svg.append('g');
 const states=topojson.feature(STATES,STATES.objects.states);
 g.selectAll('path').data(states.features).join('path').attr('class','state').attr('d',d3.geoPath());
 // derived fields
-DATA.forEach(d=>{
+function derive(d){
   const p=projection([d.lo,d.la]); d.p=p;
   d.cats={}; (d.ties||[]).forEach(t=>{ if(t.tier==='lead') return; const r=TIER[t.tier].r; d.cats[t.cat]=Math.max(d.cats[t.cat]||0,r); });
   d.leadCats={}; (d.ties||[]).forEach(t=>{ if(t.tier==='lead') d.leadCats[t.cat]=1; });
@@ -498,7 +500,8 @@ DATA.forEach(d=>{
   d.hasLead=Object.keys(d.leadCats).length>0;
   d.chk=d.nc||d.hasLead?'ties':d.st!=='pilot'?'unchecked':d.scope==='full'?'clear':'partial';
   d.hay=[d.n,d.c,d.s,SN[d.s]||'',d.sys||'',d.ctl==='private'?'private nonprofit':d.ctl==='forprofit'?'private for-profit':'public',d.r1?'r1 r2 research university':'',d.st==='pilot'?'researched':d.st==='awards'?'award data only':'not yet researched',d.hasDoc?'documented':'',(d.ties||[]).some(t=>t.tier==='reported')?'reported':'',(d.ties||[]).some(t=>t.tier==='lead')?'lead':'',d.closed?'closed':'',d.chk==='partial'?'partly checked partial':''].join(' ').toLowerCase();
-});
+}
+DATA.forEach(derive);
 const byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
 const OPEN=DATA.filter(d=>!d.closed);
 const closedTxt=d=>d.closed?'Closed'+(d.closed.when?' '+d.closed.when:''):'';
@@ -871,9 +874,21 @@ function bbHTML(d){if(!d.bb)return'';const bb=d.bb,sc=d.scope;let h='';
     else{h+='<div class="small" style="margin-top:6px">Ties found — see the relevant category above (listed there with sources).'+(sc==='partial'?' The rest of the board has not been fully screened.':'')+'</div>';}
   }
   return h+'</div>';}
+// The full records (tie write-ups, sources, board notes). map.json can lag behind, so these replace what it gave.
+let fullLoad=null,isFull=false;
+function loadFull(){
+  return fullLoad||(fullLoad=getJSON('schools.json',{cache:'no-cache'}).then(all=>{
+    all.forEach(f=>{const d=byId[f.id];if(d){Object.assign(d,f);derive(d)}});
+    isFull=true;
+    pins.attr('class',pinClass).attr('fill',colorOf);
+    renderStats();renderChips();applyFilters();
+  }).catch(e=>{fullLoad=null;throw e}));
+}
 function panel(d){
   clearSheet();
   const P=$('#panel');
+  if(d&&!isFull){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><p class="empty" style="min-height:70vh">Loading record…</p>';
+    loadFull().then(()=>{if(state.sel===d.id)panel(d)},()=>{if(state.sel===d.id)P.querySelector('.empty').textContent="Couldn't load the record. Close this and try again."});return}
   if(!d){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h4>School detail</h4><p class="empty">Select a dot on the map or search for a school. Larger dots received more Department of Defense funding. Gray dots have not been researched yet, and that is not a finding.</p><p class="small">'+OPEN.filter(x=>x.st==='pilot').length+' of '+OPEN.length+' open 4-year schools researched by hand; '+OPEN.filter(x=>x.st==='awards').length+' more have award data only.</p>';return}
   let h='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.r1?' · research university':'')+'</div>';
   h+='<div class="actions"><button class="btn" id="factBtn">Print fact sheet</button><button class="btn" id="exDl">Download .docx</button><button class="btn" id="shareBtn">Share</button></div>';
@@ -1095,6 +1110,7 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')e.target.hidde
 $('#methodClose').onclick=()=>$('#modal').hidden=true;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;$('#compareView').hidden=true;$('#listView').hidden=true}});
 restoreFromURL();renderStats();renderChips();applyFilters();
+loadFull().catch(()=>{});
 const h0=location.hash.match(/^#school-(\d+)$/);h0&&byId[h0[1]]?select(h0[1]):panel(null);
 
 }

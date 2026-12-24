@@ -1,6 +1,7 @@
 """Turn an approved 'Suggest a tie' issue into a new tie in the map data.
 Reads the issue body from ISSUE_BODY and writes DATA_PATH in place."""
 import json, os, re, sys
+from school_names import norm, suggest
 
 CATS = {"mil", "imod", "inst", "money", "fossil", "campus", "tech", "police", "board", "govgrants", "lobbying"}
 TIERS = {"documented", "reported", "lead"}
@@ -25,8 +26,26 @@ def lc_israel(s):
         s = s.replace("\x00%d\x00" % i, k)
     return s
 
-def fail(msg):
-    print("ERROR:", msg); sys.exit(1)
+def fail(msg, help_text="Fix that in this issue, then remove the `approved` label and add it again."):
+    """Stop, leaving a comment for the workflow to post. Never put issue text in it."""
+    print("ERROR:", msg)
+    if os.environ.get("ERROR_FILE"):
+        with open(os.environ["ERROR_FILE"], "w", encoding="utf-8") as fh:
+            fh.write("This suggestion couldn't be added: %s\n\n%s\n" % (msg, help_text))
+    sys.exit(1)
+
+def no_school(name, data):
+    exact = [d for d in data if norm(d["n"]) == norm(name)]
+    hits = exact or suggest(name, data)
+    missing = "If your school isn't listed, it may not be on the map yet. This form can only add ties to schools already on it."
+    if not hits:
+        fail("No school on the map is close to that ID or name.",
+             "Check the spelling or try the full name, then remove the `approved` label and add it again. " + missing)
+    fail("No single school matches that ID or name.",
+         "Closest schools on the map:\n"
+         + "".join("- %s (%s, %s), School ID `%s`\n" % (d["n"], d["c"], d["s"], d["id"]) for d in hits)
+         + "\nTo fix it, edit this issue and put the right number under School ID, "
+           "then remove the `approved` label and add it again.\n\n" + missing)
 
 f = fields(os.environ["ISSUE_BODY"])
 path = os.environ.get("DATA_PATH", "schools.json")
@@ -37,10 +56,10 @@ rec = None
 if sid:
     rec = next((d for d in data if d["id"] == sid), None)
 if rec is None and name:
-    hits = [d for d in data if d["n"].lower() == name.lower()]
+    hits = [d for d in data if norm(d["n"]) == norm(name)]
     rec = hits[0] if len(hits) == 1 else None
 if rec is None:
-    fail("No single school matches that ID or name.")
+    no_school(name, data)
 
 m = re.search(r"\((\w+)\)\s*$", f.get("Category", ""))
 cat = m.group(1) if m else ""

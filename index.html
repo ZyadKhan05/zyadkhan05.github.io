@@ -20,9 +20,15 @@
 <meta name="twitter:image" content="https://zyadkhan.org/preview.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script>
+// Start the data download now, alongside the libraries below, not after them.
+const BUILD='20261218b';
+const early=[fetch('schools.json?v='+BUILD,{cache:'no-cache'}),fetch('states.json?v='+BUILD)];
+early.forEach(p=>p.catch(()=>{}));
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 /* Layout: full-viewport instrument. Header bar; filter rail | map | detail panel. Phone: stacked, page scrolls. */
 :root{
@@ -441,19 +447,12 @@ svg{display:block;width:100%;height:100%}
 
 <script>
 async function boot(){
-const BUILD='20261218b';
 // date of the last commit that changed schools.json, so nobody has to edit it by hand.
-// If GitHub doesn't answer within 3s (or rate-limits), the date is left out.
-const dataDate=Promise.race([
-  fetch('https://api.github.com/repos/zyadkhan05/zyadkhan05.github.io/commits?path=schools.json&per_page=1')
-    .then(r=>r.json()).then(c=>new Date(c[0].commit.committer.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})),
-  new Promise(r=>setTimeout(r,3000,''))
-]).catch(()=>'');
-const [DATA,STATES,UPDATED]=await Promise.all([
-  fetch('schools.json?v='+BUILD,{cache:'no-cache'}).then(r=>r.json()),
-  fetch('states.json?v='+BUILD).then(r=>r.json()),
-  dataDate
-]);
+// The map doesn't wait for it. If GitHub doesn't answer (or rate-limits), the date is left out.
+let UPDATED='';
+fetch('https://api.github.com/repos/zyadkhan05/zyadkhan05.github.io/commits?path=schools.json&per_page=1')
+  .then(r=>r.json()).then(c=>{UPDATED=new Date(c[0].commit.committer.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}).catch(()=>{});
+const [DATA,STATES]=await Promise.all(early.map(p=>p.then(r=>r.json())));
 
 
 
@@ -513,7 +512,9 @@ DATA.forEach(d=>{d.nn=norm(d.n);d.ini=initials(d.nn)});
 // Puts the school more people are likely to mean first (there are no enrollment numbers).
 const bySize=(a,b)=>!!a.closed-!!b.closed||(a.nn===b.nn?SAME_NAME.has(b.id)-SAME_NAME.has(a.id):0)||BIGGEST.has(b.id)-BIGGEST.has(a.id)||!!b.r1-!!a.r1||(b.dod||0)-(a.dod||0)||b.n.includes('-Main Campus')-a.n.includes('-Main Campus')||(b.ties||[]).length-(a.ties||[]).length;
 // The second test ignores punctuation, so "texas a&m" also finds "Texas A & M".
-const hasText=(d,v)=>v.split(/\s+/).every(w=>d.hay.includes(w))||(norm(v).length>2&&d.nn.includes(norm(v)));
+let lastV,lastWords,lastNorm; // the typed text, cleaned up once instead of once per school
+const hasText=(d,v)=>{if(v!==lastV){lastV=v;lastWords=v.split(/\s+/);lastNorm=norm(v)}
+  return lastWords.every(w=>d.hay.includes(w))||(lastNorm.length>2&&d.nn.includes(lastNorm))};
 // How alike two strings are, from 0 to 1 (same measure as Python's SequenceMatcher).
 function alike(a,b){const common=(i,j,k,l)=>{let n=0,x=0,y=0,row=[];for(let p=i;p<j;p++){const next=[];for(let q=k;q<l;q++)if(a[p]===b[q]){const len=next[q]=(row[q-1]||0)+1;if(len>n){n=len;x=p-len+1;y=q-len+1}}row=next}
   return n?n+common(i,x,k,y)+common(x+n,j,y+n,l):0};return 2*common(0,a.length,0,b.length)/(a.length+b.length||1)}

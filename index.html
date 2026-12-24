@@ -245,6 +245,19 @@ svg{display:block;width:100%;height:100%}
 .sheet .pclose{top:20px;right:20px}
 .listSheet{max-width:860px}
 .tableWrap{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+#listView .sheet{max-width:clamp(960px,75vw,1500px)}
+@media (min-width:641px) and (min-height:640px){
+  #listView .sheet{display:flex;flex-direction:column;max-height:100%}
+  #listView .tableWrap{flex:0 1 auto;min-height:0;max-height:none}
+}
+@media (min-width:1200px) and (min-height:900px){
+  #modal .sheet:has(.mcols){max-width:clamp(860px,75vw,1400px)}
+  .mcols{columns:2;column-gap:48px}
+  .sheet .mcols p,.sheet .mcols li{max-width:none}
+  .mcols>h3:first-child{margin-top:0}
+  .mcols h3,.mcols dt{break-after:avoid}
+  .mcols .stat,.mcols li,.mcols dd{break-inside:avoid}
+}
 #listTable{width:100%;border-collapse:collapse;font-size:12.5px}
 #listTable th,#listTable td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 #listTable th{position:sticky;top:0;background:var(--surface2);cursor:pointer;user-select:none;font-family:var(--f-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}
@@ -1181,6 +1194,7 @@ $('#nearBtn').onclick=()=>{
 // method modal
 function contactLinks(){const gh='https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=';return '<p class="small" style="margin-top:18px"><a href="'+gh+'correction.yml" target="_blank" rel="noopener">Request a correction</a> · <a href="mailto:divest.usm@proton.me?subject='+encodeURIComponent('Map feedback')+'">Email us</a> · <a href="'+gh+'suggest-tie.yml" target="_blank" rel="noopener">Suggest a tie</a></p>'}
 $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Method and sources</h2>
+<div class="mcols">
 <h3>Coverage</h3><div>${statsHTML()}</div>
 <p>This map covers the ${DATA.length} public, private nonprofit and private for-profit four-year, degree-granting US institutions (${DATA.filter(d=>d.ctl==='private').length} nonprofit, ${DATA.filter(d=>d.ctl==='forprofit').length} for-profit) in the federal IPEDS directory (2023). ${DATA.length-OPEN.length} of them have closed since and are marked closed and left out of the counts. Of the ${OPEN.length} still open, ${OPEN.filter(d=>d.st==='pilot').length} have been researched by hand and ${OPEN.filter(d=>d.st==='awards').length} more have federal award data only. A school marked partly checked had part of its review done, often a board reviewed by names only, so nothing found there is not a clear result. All 50 states have award data; hand research went region by region and is deepest at research universities. Every tie on the map links to its sources.</p>
 <h3>Evidence tiers</h3><dl>
@@ -1203,6 +1217,7 @@ $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Met
 <h3>Corrections</h3><p>A listing means we found a public source tying the school to one of these categories. It is not a claim that the school, its trustees or anyone named broke a law or did anything wrong. If a listing is wrong, out of date or not backed by its source, request a correction on GitHub or email divest.usm@proton.me. We check each request against the source and fix, downgrade or remove the listing.</p>
 <h3>Framework</h3><p>The tie categories follow National Students for Justice in Palestine, <i>The University and the Reproduction of Capitalist-Imperialist Society</i> (2025): research funding by the military and defense firms, university-affiliated labs, partnerships with israeli institutions, and endowment holdings. We added boards, campus recruiting and trips, tech contracts, policing and ICE, fossil fuels, lobbying, and federal grants tied to israel.</p>
 ${contactLinks()}
+</div>
 <p><button class="btn" id="mclose">Close</button></p>`;
   m.hidden=false;$('#mclose').onclick=()=>m.hidden=true};
 // Ties added from the suggest form carry an "added" date (scripts/apply_suggestion.py), and that's what this lists.

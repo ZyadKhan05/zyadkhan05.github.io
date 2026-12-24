@@ -101,6 +101,7 @@ header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));righ
 .pclose{display:flex;align-items:center;justify-content:center;position:absolute;top:18px;right:18px;width:42px;height:42px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:22px;font-weight:600;line-height:1;cursor:pointer;color:inherit;z-index:2}
 .sheetbd{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:39;opacity:0;pointer-events:none;transition:opacity .25s}
 .sheetbd.open{opacity:1;pointer-events:auto}
+@media (min-width:981px){.sheetbd.open{pointer-events:none}} /* on wide screens one click goes straight to another school */
 .rail h3,.panel h4{font-family:var(--f-mono);font-weight:500;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
 .stat{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
 .stat b{font-family:var(--f-mono);font-weight:500;font-size:15px;font-variant-numeric:tabular-nums}
@@ -649,7 +650,7 @@ function redraw(t){
   moving=null;mapEl.style.transform=mapEl.style.opacity='';whole.hidden=near.hidden=true;drawSoon();
 }
 if(window.ResizeObserver)new ResizeObserver(drawCopy).observe(mapEl.parentNode);
-const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[-160,-160],[1135,770]]).on('zoom',e=>{k=e.transform.k;
+const zoom=d3.zoom().clickDistance(5).scaleExtent([1,12]).translateExtent([[-160,-160],[1135,770]]).on('zoom',e=>{k=e.transform.k;
   if(mode==='sat'){if(moving)redraw(e.transform);shown=e.transform;g.attr('transform',e.transform);updateTiles(e.transform);if(k>sizedK*1.5||k<sizedK/1.5)sizePins();return}
   move(e.transform);
   if(e.sourceEvent&&(k>drawn.k*3||k<drawn.k/3)){paintNear(e.transform);move(e.transform)}}) // a long scroll or pinch: sharpen partway
@@ -971,6 +972,8 @@ $('#panel').addEventListener('click',e=>{if(e.target.closest('#pclose'))closeShe
 $('#railClose').onclick=closeSheet;
 $('#filterToggle').onclick=()=>{$('#rail').classList.contains('open')?closeSheet():openSheet($('#rail'))};
 $('#sheetbd').onclick=closeSheet;
+// On wide screens clicks pass through the dimmed layer, so a click on empty map is what closes the panel.
+svg.on('click.close',e=>{if(sheetEl&&!e.target.classList.contains('pin'))closeSheet()});
 function select(id){state.sel=id;const d=byId[id];
   pins.classed('sel',x=>x.id===id);
   pins.filter(x=>x.id===id).raise();

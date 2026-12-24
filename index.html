@@ -465,7 +465,6 @@ const [DATA,STATES]=await Promise.all(early);
 
 
 
-const CHANGELOG=[];
 const SN={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',PR:'Puerto Rico',GU:'Guam',VI:'Virgin Islands',AS:'American Samoa',MP:'Northern Mariana Islands',FM:'Micronesia',MH:'Marshall Islands'};
 const CATS=[
  {k:'mil',n:'Military research and weapons',chk:'Checked systematically: USAspending DoD and DHS awards (FY2021-25) and the DoD list of University Affiliated Research Centers.'},
@@ -1204,12 +1203,25 @@ $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Met
 ${contactLinks()}
 <p><button class="btn" id="mclose">Close</button></p>`;
   m.hidden=false;$('#mclose').onclick=()=>m.hidden=true};
+// Ties added from the suggest form carry an "added" date (scripts/apply_suggestion.py), and that's what this lists.
+function newsHTML(){
+  const seen={};
+  DATA.forEach(d=>(d.ties||[]).forEach(t=>{if(!t.added)return;const x=seen[d.id+'|'+t.title]||(seen[d.id+'|'+t.title]={d,t,cats:[]});x.cats.push((CATS.find(c=>c.k===t.cat)||{}).n)}));
+  const rows=Object.values(seen).sort((a,b)=>b.t.added.localeCompare(a.t.added));
+  if(!rows.length)return '<p>No suggested ties have been added yet.</p>';
+  return rows.map(({d,t,cats})=>'<div style="margin-top:14px"><div class="small" style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em">'+esc(new Date(t.added+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}))+'</div><p style="margin:4px 0 0"><a href="#school-'+d.id+'" data-school="'+d.id+'" data-tie="'+esc(t.title)+'">'+esc(d.n)+'</a>: '+esc(t.title)+'</p><div class="small">'+esc(cats.join(', '))+'</div></div>').join('');
+}
 $('#whatsNew').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>What's new</h2>
-<p class="small">This project is a living dataset, not a finished count. Entries below are logged by hand as research waves finish; a gap between entries does not mean nothing happened, only that nothing has been logged yet.</p>
-${CHANGELOG.map(c=>'<div style="margin-top:14px"><div class="small" style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em">'+esc(c.date)+'</div><p style="margin:4px 0 0">'+esc(c.note)+'</p></div>').join('')}
+<p class="small">Ties added from reader suggestions, newest first. Select a school to see the tie and its sources.</p>
+<div id="news"><p class="small">Loading…</p></div>
 ${contactLinks()}
 <p style="margin-top:18px"><button class="btn" id="wnclose">Close</button></p>`;
-  m.hidden=false;$('#wnclose').onclick=()=>m.hidden=true};
+  m.hidden=false;$('#wnclose').onclick=()=>m.hidden=true;
+  loadFull().then(()=>{const n=$('#news');if(n)n.innerHTML=newsHTML()},()=>{const n=$('#news');if(n)n.innerHTML='<p class="small">Couldn\'t load the list. Close this and try again.</p>'})};
+$('#methodBody').addEventListener('click',e=>{const a=e.target.closest('a[data-school]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  e.preventDefault();$('#modal').hidden=true;select(a.dataset.school);
+  const P=$('#panel'),el=[...P.querySelectorAll('.tie .t')].find(x=>x.textContent===a.dataset.tie);
+  if(el)P.scrollTop+=el.parentNode.getBoundingClientRect().top-P.getBoundingClientRect().top-60;});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')e.target.hidden=true});
 $('#methodClose').onclick=()=>$('#modal').hidden=true;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;$('#compareView').hidden=true;$('#listView').hidden=true}});

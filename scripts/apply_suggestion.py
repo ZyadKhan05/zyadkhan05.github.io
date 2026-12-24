@@ -1,6 +1,8 @@
 """Turn an approved 'Suggest a tie' issue into a new tie in the map data.
 Reads the issue body from ISSUE_BODY and writes DATA_PATH in place."""
 import json, os, re, sys
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from school_names import SAME_NAME, norm, size_key, suggest
 
 CATS = {"mil", "imod", "inst", "money", "fossil", "campus", "tech", "police", "board", "govgrants", "lobbying"}
@@ -84,7 +86,9 @@ if not src: fail("At least one source link is required.")
 
 if any(t["title"] == title for t in rec["ties"]):
     fail("This school already has a tie with that title.")
-rec["ties"].append({"cat": cat, "tier": tier, "title": title, "detail": detail, "src": src})
+# "added" puts the tie on the map's What's new list.
+today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+rec["ties"].append({"cat": cat, "tier": tier, "title": title, "detail": detail, "src": src, "added": today})
 cc = rec.setdefault("cc", [])
 if cat not in cc:
     cc.append(cat)

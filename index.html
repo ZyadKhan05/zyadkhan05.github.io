@@ -128,7 +128,10 @@ header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));righ
 .mapwrap.sat{top:0}
 svg{display:block;width:100%;height:100%}
 .mbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:fixed;top:calc(var(--headerH) + 28px);right:max(14px,env(safe-area-inset-right,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 11px;box-shadow:0 8px 24px rgb(0 0 0/.2);max-width:calc(100vw - 28px);justify-content:flex-end}
-.mapbox{position:absolute;inset:0}
+.mapbox{position:absolute;inset:0;overflow:hidden}
+#map,#motion{position:relative;transform-origin:0 0;will-change:transform}
+#motion{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#motion[hidden]{display:none}
 .tabs{display:none}
 .fabrow{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:41;display:flex;align-items:center;gap:8px}
 .fab{display:flex;align-items:center;gap:8px;border-radius:999px;padding:13px 22px;box-shadow:0 10px 28px rgb(0 0 0/.4);background:var(--focus);color:#06201a;font-weight:600;border:0;font-size:14px;white-space:nowrap}
@@ -407,6 +410,7 @@ svg{display:block;width:100%;height:100%}
         <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom" style="font-size:12px">1×</button></div>
       </div>
       <div class="mapbox">
+        <canvas id="motion" hidden aria-hidden="true"></canvas>
         <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of US universities with research coverage"></svg>
         <div class="attr" id="attr" hidden>Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community</div>
         <div class="tip" id="tip" hidden></div>
@@ -599,9 +603,44 @@ function tipCore(d){
 function tip(e,d){const t=$('#tip'),r=$('.mapwrap').getBoundingClientRect();
   t.innerHTML='<b>'+esc(d.n)+'</b><span>'+esc(d.c)+', '+esc(d.s)+' · '+esc(tipSummary(d))+'</span>';
   t.hidden=false;let x=e.clientX-r.left+14,y=e.clientY-r.top+14;if(x>r.width-250)x-=270;if(y>r.height-70)y-=70;t.style.left=x+'px';t.style.top=y+'px'}
-const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[-160,-160],[1135,770]]).on('zoom',e=>{k=e.transform.k;g.attr('transform',e.transform);if(mode==='sat')updateTiles(e.transform);
-  if(k>sizedK*1.5||k<sizedK/1.5)sizePins()}).on('end',sizePins);
-// Resizing every dot is the slow part of zooming, so do it only every 1.5x of zoom and when the zoom stops.
+// Redrawing 2,800 SVG dots on every frame is what lags. While the map moves, the picture already on screen is slid
+// and scaled instead, with a canvas copy of the whole map behind it for the edges. The SVG is redrawn when it stops.
+const mapEl=svg.node(),canvas=$('#motion');
+let shown=d3.zoomIdentity,moving=null; // shown: the view the SVG is currently drawn at
+// where the 975x610 drawing sits inside the map box
+function placement(){const r=mapEl.parentNode.getBoundingClientRect(),fit=(mode==='sat'?Math.max:Math.min)(r.width/975,r.height/610);
+  return{r,fit,left:(r.width-975*fit)/2,top:(r.height-610*fit)/2}}
+// d3 finds the pointer through this, which must not include the temporary slide and scale
+mapEl.getScreenCTM=()=>{const p=placement(),m=mapEl.createSVGMatrix();m.a=m.d=p.fit;m.e=p.r.left+p.left;m.f=p.r.top+p.top;return m};
+function move(t){
+  if(!moving){moving=placement();mapEl.style.background='var(--bg)';canvas.hidden=false;$('#tip').hidden=true}
+  const {fit,left,top}=moving,slide=from=>{const s=t.k/from.k;return 'translate('+(left+fit*t.x-s*(left+fit*from.x))+'px,'+(top+fit*t.y-s*(top+fit*from.y))+'px) scale('+s+')'};
+  mapEl.style.transform=slide(shown);canvas.style.transform=slide(d3.zoomIdentity);
+}
+function redraw(t){
+  shown=t;g.attr('transform',t);sizePins();
+  moving=null;mapEl.style.transform=mapEl.style.background='';canvas.hidden=true;drawCopy();
+}
+// The canvas copy of the whole map, drawn when nothing else is going on. Its dots are sized to match the SVG's.
+let copyTimer;
+function drawCopy(){clearTimeout(copyTimer);copyTimer=setTimeout(()=>{
+  if(mode==='sat')return;if(moving)return drawCopy();
+  const {r,fit,left,top}=placement(),ctx=canvas.getContext('2d'),colors=new Map();
+  const colorsOf=el=>{const key=el.getAttribute('class')+el.getAttribute('fill');let c=colors.get(key);
+    if(!c){const css=getComputedStyle(el);colors.set(key,c={fill:css.fill,alpha:+css.fillOpacity,stroke:css.stroke})}return c};
+  canvas.width=Math.round(r.width);canvas.height=Math.round(r.height);ctx.setTransform(fit,0,0,fit,left,top);
+  const land=colorsOf(g.select('.state').node());ctx.fillStyle=land.fill;ctx.strokeStyle=land.stroke;ctx.lineWidth=.7;
+  g.selectAll('.state').each(function(){const o=new Path2D(this.getAttribute('d'));ctx.fill(o);ctx.stroke(o)});
+  g.node().querySelectorAll('.pin:not(.dim)').forEach(el=>{const d=el.__data__,at=pos(d);if(!at)return;
+    const c=colorsOf(el);ctx.globalAlpha=c.alpha;ctx.fillStyle=c.fill;ctx.beginPath();ctx.arc(at[0],at[1],rOf(d)/Math.sqrt(shown.k),0,2*Math.PI);ctx.fill()});
+  ctx.globalAlpha=1},300)}
+if(window.ResizeObserver)new ResizeObserver(drawCopy).observe(mapEl.parentNode);
+const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[-160,-160],[1135,770]]).on('zoom',e=>{k=e.transform.k;
+  if(mode==='sat'){if(moving)redraw(e.transform);shown=e.transform;g.attr('transform',e.transform);updateTiles(e.transform);if(k>sizedK*1.5||k<sizedK/1.5)sizePins();return}
+  move(e.transform);
+  if(e.sourceEvent&&(k>shown.k*4||k<shown.k/4))redraw(e.transform)}) // a long scroll or pinch: sharpen partway
+  .on('end',()=>{if(moving)redraw(d3.zoomTransform(mapEl));sizePins()});
+// Resizing every dot is slow, so in satellite view do it only every 1.5x of zoom and when the zoom stops.
 function sizePins(){if(k===sizedK)return;sizedK=k;const s=Math.sqrt(k);pins.attr('r',d=>rOf(d)/s)}
 svg.call(zoom);
 $('#zin').onclick=()=>svg.transition().duration(250).call(zoom.scaleBy,1.7);
@@ -636,7 +675,7 @@ function setMode(m){mode=m;const sat=m==='sat';$('.mapwrap').classList.toggle('s
   $('#mapnote').style.display=''; }
 $('#mMap').onclick=()=>setMode('map');$('#mSat').onclick=()=>setMode('sat');
 const JUMPS={us:[-96,38.5,1],ak:[-152,63.5,2.4],hi:[-157.4,20.6,7],pr:[-66.4,18.2,9],gu:[144.8,13.45,14]};
-function focusOn(p,kk){const node=svg.node(),r=node.getBoundingClientRect(),sat=mode==='sat';
+function focusOn(p,kk){const r=svg.node().parentNode.getBoundingClientRect(),sat=mode==='sat';
   const sc=sat?Math.max(r.width/975,r.height/610):Math.min(r.width/975,r.height/610),ox=(r.width-975*sc)/2,oy=(r.height-610*sc)/2;
   const hb=document.querySelector('header').getBoundingClientRect().bottom+60;let x0=r.left,x1=r.right,y0=Math.max(r.top,hb),y1=r.bottom;
   const pn=$('#panel');if(window.innerWidth>980){x1=Math.min(x1,window.innerWidth-470)}else if(pn){y1=Math.min(y1,window.innerHeight-pn.offsetHeight-10)}
@@ -685,7 +724,7 @@ function applyFilters(){pins.classed('dim',d=>!match(d));
     ml.querySelectorAll('button').forEach(b=>b.onclick=()=>select(b.dataset.id));}
   else if(act){ml.hidden=false;ml.innerHTML='<div class="small" style="padding:9px">No school matches these filters.</div>'}
   else ml.hidden=true;
-  renderChips();syncURL();}
+  renderChips();syncURL();drawCopy();}
 let urlSyncSuppressed=false;
 function syncURL(){
   if(urlSyncSuppressed)return;
@@ -951,7 +990,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.hidden
 {const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
 MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
 const isDark=()=>{const r=document.documentElement;return r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
-const paint=()=>{const b=$('#theme'),d=isDark(),l=d?'Switch to light mode':'Switch to dark mode';b.innerHTML=d?SUN:MOON;b.setAttribute('aria-label',l);b.title=l};
+const paint=()=>{const b=$('#theme'),d=isDark(),l=d?'Switch to light mode':'Switch to dark mode';b.innerHTML=d?SUN:MOON;b.setAttribute('aria-label',l);b.title=l;drawCopy()};
 $('#theme').onclick=()=>{document.documentElement.dataset.theme=isDark()?'light':'dark';paint()};
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paint)}catch(e){}
 new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});

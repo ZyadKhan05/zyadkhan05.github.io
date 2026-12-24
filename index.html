@@ -503,6 +503,51 @@ DATA.forEach(d=>{
 const byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
 const OPEN=DATA.filter(d=>!d.closed);
 const closedTxt=d=>d.closed?'Closed'+(d.closed.when?' '+d.closed.when:''):'';
+// School name matching for the search boxes: short forms and typos. Mirrors scripts/school_names.py.
+const ALIASES={umd:['163286','174233'],cal:['110635'],umich:['170976'],uva:['234076'],uiuc:['145637'],unc:['199120'],upenn:['215062'],penn:['215062'],'penn state':['214777'],pitt:['215293'],'ut austin':['228778'],'georgia tech':['139755'],'virginia tech':['233921'],caltech:['110404'],uconn:['129020'],umass:['166629'],'ole miss':['176017'],gw:['131469'],uw:['236948','240444'],'nc state':['199193']};
+const BIGGEST=new Set(['166629','110662','146719','204024','110565','190150']);
+const SAME_NAME=new Set(['177940','217633','173160','151786','154101','237181','155900','155937','196866','163976','174914','177065','216807']);
+const norm=s=>s.toLowerCase().replace(/&/g,' and ').replace(/['\u2019]/g,'').split(/[^a-z0-9]+/).filter(w=>w&&w!=='the'&&w!=='at').join(' ');
+const initials=n=>n.split(' ').filter(w=>!['of','and','for','in'].includes(w)).map(w=>w[0]).join('');
+DATA.forEach(d=>{d.nn=norm(d.n);d.ini=initials(d.nn)});
+// Puts the school more people are likely to mean first (there are no enrollment numbers).
+const bySize=(a,b)=>!!a.closed-!!b.closed||(a.nn===b.nn?SAME_NAME.has(b.id)-SAME_NAME.has(a.id):0)||BIGGEST.has(b.id)-BIGGEST.has(a.id)||!!b.r1-!!a.r1||(b.dod||0)-(a.dod||0)||b.n.includes('-Main Campus')-a.n.includes('-Main Campus')||(b.ties||[]).length-(a.ties||[]).length;
+// The second test ignores punctuation, so "texas a&m" also finds "Texas A & M".
+const hasText=(d,v)=>v.split(/\s+/).every(w=>d.hay.includes(w))||(norm(v).length>2&&d.nn.includes(norm(v)));
+// How alike two strings are, from 0 to 1 (same measure as Python's SequenceMatcher).
+function alike(a,b){const common=(i,j,k,l)=>{let n=0,x=0,y=0,row=[];for(let p=i;p<j;p++){const next=[];for(let q=k;q<l;q++)if(a[p]===b[q]){const len=next[q]=(row[q-1]||0)+1;if(len>n){n=len;x=p-len+1;y=q-len+1}}row=next}
+  return n?n+common(i,x,k,y)+common(x+n,j,y+n,l):0};return 2*common(0,a.length,0,b.length)/(a.length+b.length||1)}
+function closest(words){
+  const vocab={};DATA.forEach(d=>new Set(d.nn.split(' ')).forEach(w=>vocab[w]=(vocab[w]||0)+1));
+  const weight=words.map(w=>Math.log(DATA.length/(1+(vocab[w]||0)))),total=weight.reduce((a,b)=>a+b,0)||1;
+  // A misspelled word counts a bit less, and only if it starts with the same letter.
+  const near=words.map(w=>new Set(w.length>2?Object.keys(vocab).filter(x=>x!==w&&x[0]===w[0]&&alike(w,x)>=0.75):[]));
+  const typed=words.join(' ');let best=null;
+  DATA.forEach(d=>{const nw=d.nn.split(' ');let found=0;words.forEach((w,i)=>{if(nw.includes(w))found+=weight[i];else if(nw.some(x=>near[i].has(x)))found+=0.9*weight[i]});
+    found=Math.round(found/total*100)/100;
+    if(!found||(best&&found<best.found))return;
+    const like=alike(typed,d.nn);if(0.7*found+0.3*like<0.5)return;
+    const close=like>=0.93||(words.length>1&&d.nn.startsWith(typed+' '));
+    if(!best||found>best.found||(close&&!best.close)||(close===best.close&&bySize(d,best.d)<0))best={d,found,close}});
+  return best&&best.d}
+// The one school a short form ("UMD") or a search with no matches (a typo) most likely means.
+const guesses=new Map();
+function guess(v){
+  if(guesses.has(v))return guesses.get(v);
+  let words=norm(v.slice(0,200)).split(' ').filter(Boolean).slice(0,12);
+  if(words.every(w=>w.length===1))words=[words.join('')];
+  else if(words[0]==='u'||words[0]==='univ')words[0]='university';
+  const short=words.join(' ');
+  let hits=ALIASES[short]?DATA.filter(d=>ALIASES[short].includes(d.id)):words.length===1&&short.length>2?DATA.filter(d=>d.ini===short):[];
+  let g=hits.sort(bySize)[0]||null;
+  if(!g&&short.length>3&&!DATA.some(d=>hasText(d,v)))g=closest(words)||null;
+  guesses.set(v,g);return g}
+const textMatch=(d,v)=>hasText(d,v)||d===guess(v);
+// Dropdown order: the short-form or typo guess, then name matches, those starting with the text, bigger schools.
+function searchHits(v){
+  const g=guess(v),typed=norm(v),inName=d=>typed.split(' ').every(w=>d.nn.includes(w)),starts=d=>d.nn===typed||(typed.includes(' ')&&d.nn.startsWith(typed+' '));
+  const rest=DATA.filter(d=>d!==g&&hasText(d,v)).sort((a,b)=>inName(b)-inName(a)||starts(b)-starts(a)||bySize(a,b));
+  return (g?[g,...rest]:rest).slice(0,8)}
 const stLabel=d=>(({pilot:'Researched',awards:'Award data only',queued:'Not yet researched'})[d.st]||d.st)+(d.closed?' (closed)':'');
 const state={cats:new Set(),docOnly:false,sel:null,listIds:null,listLabel:'',f:{ctl:'',st:'',status:'',ties:'',r1:'',sys:'',text:''}};
 const compareSet=new Set();
@@ -616,7 +661,7 @@ function fMatch(d){const f=state.f;
   if(f.ties==='none'&&!(d.st==='pilot'&&!(d.ties&&d.ties.length)))return false;
   if(f.r1==='1'&&!d.r1)return false; if(f.r1==='0'&&d.r1)return false;
   if(f.sys&&d.sys!==f.sys)return false;
-  if(f.text&&!f.text.split(/\s+/).every(w=>d.hay.includes(w)))return false;
+  if(f.text&&!textMatch(d,f.text))return false;
   return true;}
 function match(d){return fMatch(d)&&catMatch(d)}
 function catMatch(d){ if(!state.cats.size&&!state.docOnly) return true;
@@ -879,8 +924,8 @@ function resetFilters(){state.f={ctl:'',st:'',status:'',ties:'',r1:'',sys:'',tex
 // search
 const q=$('#q'),res=$('#res');
 q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();state.f.text=v.length>=2?v:'';applyFilters();if(v.length<2){res.hidden=true;return}
-  const m=DATA.filter(d=>v.split(/\s+/).every(w=>d.hay.includes(w))).sort((a,b)=>(b.st==='pilot')-(a.st==='pilot')||a.n.localeCompare(b.n)).slice(0,8);
-  res.innerHTML=m.map(d=>'<button data-id="'+d.id+'"><span>'+esc(d.n)+'</span><small>'+esc(d.c)+', '+esc(d.s)+(d.st==='pilot'?' · researched':'')+'</small></button>').join('')||'<div style="padding:10px 12px" class="empty">No match</div>';
+  const m=searchHits(v),typo=m.length&&!DATA.some(d=>hasText(d,v))&&!ALIASES[norm(v)]&&m[0].ini!==norm(v);
+  res.innerHTML=(typo?'<div style="padding:10px 13px 2px" class="small">Did you mean</div>':'')+m.map(d=>'<button data-id="'+d.id+'"><span>'+esc(d.n)+'</span><small>'+esc(d.c)+', '+esc(d.s)+(d.st==='pilot'?' · researched':'')+'</small></button>').join('')||'<div style="padding:10px 12px" class="empty">No match</div>';
   res.hidden=false;res.querySelectorAll('button').forEach(b=>b.onclick=()=>{select(b.dataset.id);res.hidden=true;q.value='';state.f.text='';applyFilters()});});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=res.querySelector('button');if(b)b.click()}if(e.key==='Escape')res.hidden=true});
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.hidden=true});
@@ -915,7 +960,7 @@ function exportCSV(){
 $('#fExport').onclick=exportCSV;
 // list/table view
 let listSort={k:'dod',dir:-1},listQ='';
-function listMatch(d){if(!match(d))return false;if(!listQ)return true;return listQ.split(/\s+/).every(w=>d.hay.includes(w))}
+function listMatch(d){if(!match(d))return false;if(!listQ)return true;return textMatch(d,listQ)}
 function renderList(){
   const hits=DATA.filter(d=>listMatch(d)).slice();
   const k=listSort.k,dir=listSort.dir;

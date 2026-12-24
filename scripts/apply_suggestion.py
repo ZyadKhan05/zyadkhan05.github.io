@@ -1,7 +1,7 @@
 """Turn an approved 'Suggest a tie' issue into a new tie in the map data.
 Reads the issue body from ISSUE_BODY and writes DATA_PATH in place."""
 import json, os, re, sys
-from school_names import norm, suggest
+from school_names import SAME_NAME, norm, size_key, suggest
 
 CATS = {"mil", "imod", "inst", "money", "fossil", "campus", "tech", "police", "board", "govgrants", "lobbying"}
 TIERS = {"documented", "reported", "lead"}
@@ -35,17 +35,19 @@ def fail(msg, help_text="Fix that in this issue, then remove the `approved` labe
     sys.exit(1)
 
 def no_school(name, data):
-    exact = [d for d in data if norm(d["n"]) == norm(name)]
+    exact = sorted((d for d in data if norm(d["n"]) == norm(name)),
+                   key=lambda d: (d["id"] not in SAME_NAME, size_key(d)))
     hits = exact or suggest(name, data)
     missing = "If your school isn't listed, it may not be on the map yet. This form can only add ties to schools already on it."
     if not hits:
         fail("No school on the map is close to that ID or name.",
              "Check the spelling or try the full name, then remove the `approved` label and add it again. " + missing)
+    d = hits[0]   # only the one most people would mean
     fail("No single school matches that ID or name.",
-         "Closest schools on the map:\n"
-         + "".join("- %s (%s, %s), School ID `%s`\n" % (d["n"], d["c"], d["s"], d["id"]) for d in hits)
-         + "\nTo fix it, edit this issue and put the right number under School ID, "
-           "then remove the `approved` label and add it again.\n\n" + missing)
+         "Did you mean %s (%s, %s)? Its School ID is `%s`.\n\n"
+         "To use it, edit this issue and put that number under School ID, "
+         "then remove the `approved` label and add it again.\n\n"
+         "For a different campus or school, use its full name or ID. " % (d["n"], d["c"], d["s"], d["id"]) + missing)
 
 f = fields(os.environ["ISSUE_BODY"])
 path = os.environ.get("DATA_PATH", "schools.json")

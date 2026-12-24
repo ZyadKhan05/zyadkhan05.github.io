@@ -129,9 +129,10 @@ header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));righ
 svg{display:block;width:100%;height:100%}
 .mbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:fixed;top:calc(var(--headerH) + 28px);right:max(14px,env(safe-area-inset-right,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 11px;box-shadow:0 8px 24px rgb(0 0 0/.2);max-width:calc(100vw - 28px);justify-content:flex-end}
 .mapbox{position:absolute;inset:0;overflow:hidden}
-#map,#motion{position:relative;transform-origin:0 0;will-change:transform}
-#motion{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-#motion[hidden]{display:none}
+#map,.mapbox canvas{transform-origin:0 0;will-change:transform}
+#map{position:relative}
+.mapbox canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.mapbox canvas[hidden]{display:none}
 .tabs{display:none}
 .fabrow{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:41;display:flex;align-items:center;gap:8px}
 .fab{display:flex;align-items:center;gap:8px;border-radius:999px;padding:13px 22px;box-shadow:0 10px 28px rgb(0 0 0/.4);background:var(--focus);color:#06201a;font-weight:600;border:0;font-size:14px;white-space:nowrap}
@@ -410,7 +411,7 @@ svg{display:block;width:100%;height:100%}
         <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom" style="font-size:12px">1×</button></div>
       </div>
       <div class="mapbox">
-        <canvas id="motion" hidden aria-hidden="true"></canvas>
+        <canvas id="motion" hidden aria-hidden="true"></canvas><canvas id="detail" hidden aria-hidden="true"></canvas>
         <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of US universities with research coverage"></svg>
         <div class="attr" id="attr" hidden>Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community</div>
         <div class="tip" id="tip" hidden></div>
@@ -603,42 +604,55 @@ function tipCore(d){
 function tip(e,d){const t=$('#tip'),r=$('.mapwrap').getBoundingClientRect();
   t.innerHTML='<b>'+esc(d.n)+'</b><span>'+esc(d.c)+', '+esc(d.s)+' · '+esc(tipSummary(d))+'</span>';
   t.hidden=false;let x=e.clientX-r.left+14,y=e.clientY-r.top+14;if(x>r.width-250)x-=270;if(y>r.height-70)y-=70;t.style.left=x+'px';t.style.top=y+'px'}
-// Redrawing 2,800 SVG dots on every frame is what lags. While the map moves, the picture already on screen is slid
-// and scaled instead, with a canvas copy of the whole map behind it for the edges. The SVG is redrawn when it stops.
-const mapEl=svg.node(),canvas=$('#motion');
-let shown=d3.zoomIdentity,moving=null; // shown: the view the SVG is currently drawn at
+// Redrawing 2,800 SVG dots on every frame is what lags (Firefox redraws them even when the SVG is only scaled).
+// While the map moves, the SVG is made see-through and two ready-drawn canvas pictures are slid and scaled instead:
+// the current view, and behind it the whole map for the edges. The SVG is redrawn once, when the movement stops.
+const mapEl=svg.node(),whole=$('#motion'),near=$('#detail');
+let shown=d3.zoomIdentity,drawn=null,moving=null; // the views the SVG and the current-view canvas are drawn at
 // where the 975x610 drawing sits inside the map box
 function placement(){const r=mapEl.parentNode.getBoundingClientRect(),fit=(mode==='sat'?Math.max:Math.min)(r.width/975,r.height/610);
   return{r,fit,left:(r.width-975*fit)/2,top:(r.height-610*fit)/2}}
 // d3 finds the pointer through this, which must not include the temporary slide and scale
 mapEl.getScreenCTM=()=>{const p=placement(),m=mapEl.createSVGMatrix();m.a=m.d=p.fit;m.e=p.r.left+p.left;m.f=p.r.top+p.top;return m};
+// Draws the map as it looks at view t. The whole-map picture is see-through and skips the dot outlines.
+function paintMap(canvas,t,ratio,isWhole){
+  const {r,fit,left,top}=placement(),ctx=canvas.getContext('2d'),looks=new Map();
+  const lookOf=el=>{const key=el.getAttribute('class')+el.getAttribute('fill');let l=looks.get(key);
+    if(!l){const c=getComputedStyle(el);looks.set(key,l={fill:c.fill,alpha:+c.fillOpacity,stroke:c.stroke,width:parseFloat(c.strokeWidth),dash:c.strokeDasharray==='none'?[]:c.strokeDasharray.split(/[ ,]+/).map(parseFloat)})}return l};
+  canvas.width=Math.round(r.width*ratio);canvas.height=Math.round(r.height*ratio);
+  if(!isWhole){ctx.fillStyle=getComputedStyle(document.body).backgroundColor;ctx.fillRect(0,0,canvas.width,canvas.height)}
+  const scale=ratio*fit*t.k,x0=ratio*(left+fit*t.x),y0=ratio*(top+fit*t.y),shrink=1/Math.sqrt(t===d3.zoomIdentity?shown.k:t.k);
+  ctx.setTransform(scale,0,0,scale,x0,y0);
+  const land=lookOf(g.select('.state').node());ctx.fillStyle=land.fill;ctx.strokeStyle=land.stroke;ctx.lineWidth=land.width;
+  g.selectAll('.state').each(function(){const o=this.outline||(this.outline=new Path2D(this.getAttribute('d')));ctx.fill(o);ctx.stroke(o)});
+  const minX=-x0/scale,maxX=(canvas.width-x0)/scale,minY=-y0/scale,maxY=(canvas.height-y0)/scale;
+  g.node().querySelectorAll('.pin:not(.dim)').forEach(el=>{const d=el.__data__,at=pos(d);if(!at)return;const size=rOf(d)*shrink;
+    if(at[0]+size<minX||at[0]-size>maxX||at[1]+size<minY||at[1]-size>maxY)return;
+    const l=lookOf(el);ctx.globalAlpha=l.alpha;ctx.fillStyle=l.fill;ctx.beginPath();ctx.arc(at[0],at[1],size,0,2*Math.PI);ctx.fill();ctx.globalAlpha=1;
+    if(!isWhole&&l.stroke!=='none'){ctx.lineWidth=l.width;ctx.strokeStyle=l.stroke;ctx.setLineDash(l.dash);ctx.stroke();ctx.setLineDash([])}});
+}
+const paintNear=t=>{paintMap(near,t,window.devicePixelRatio||1);drawn=t};
+// Draws the pictures ahead of time, one per pause, so they're ready when the next movement starts.
+let idleTimer,stale=true,wholeK=0; // stale: the dots changed since the current view was drawn; wholeK: zoom the whole map's dots are sized for
+function drawSoon(){clearTimeout(idleTimer);idleTimer=setTimeout(()=>{
+  if(mode==='sat')return;if(moving)return drawSoon();
+  if(stale||drawn!==shown){paintNear(shown);stale=false;drawSoon()}
+  else if(wholeK!==shown.k){paintMap(whole,d3.zoomIdentity,1,true);wholeK=shown.k}},200)}
+function drawCopy(){stale=true;wholeK=0;drawSoon()} // call after anything that changes how the dots look
 function move(t){
-  if(!moving){moving=placement();mapEl.style.background='var(--bg)';canvas.hidden=false;$('#tip').hidden=true}
+  if(!moving){if(stale||drawn!==shown){paintNear(shown);stale=false}moving=placement();mapEl.style.opacity=0;whole.hidden=near.hidden=false;$('#tip').hidden=true}
   const {fit,left,top}=moving,slide=from=>{const s=t.k/from.k;return 'translate('+(left+fit*t.x-s*(left+fit*from.x))+'px,'+(top+fit*t.y-s*(top+fit*from.y))+'px) scale('+s+')'};
-  mapEl.style.transform=slide(shown);canvas.style.transform=slide(d3.zoomIdentity);
+  mapEl.style.transform=slide(shown);near.style.transform=slide(drawn);whole.style.transform=slide(d3.zoomIdentity);
 }
 function redraw(t){
   shown=t;g.attr('transform',t);sizePins();
-  moving=null;mapEl.style.transform=mapEl.style.background='';canvas.hidden=true;drawCopy();
+  moving=null;mapEl.style.transform=mapEl.style.opacity='';whole.hidden=near.hidden=true;drawSoon();
 }
-// The canvas copy of the whole map, drawn when nothing else is going on. Its dots are sized to match the SVG's.
-let copyTimer;
-function drawCopy(){clearTimeout(copyTimer);copyTimer=setTimeout(()=>{
-  if(mode==='sat')return;if(moving)return drawCopy();
-  const {r,fit,left,top}=placement(),ctx=canvas.getContext('2d'),colors=new Map();
-  const colorsOf=el=>{const key=el.getAttribute('class')+el.getAttribute('fill');let c=colors.get(key);
-    if(!c){const css=getComputedStyle(el);colors.set(key,c={fill:css.fill,alpha:+css.fillOpacity,stroke:css.stroke})}return c};
-  canvas.width=Math.round(r.width);canvas.height=Math.round(r.height);ctx.setTransform(fit,0,0,fit,left,top);
-  const land=colorsOf(g.select('.state').node());ctx.fillStyle=land.fill;ctx.strokeStyle=land.stroke;ctx.lineWidth=.7;
-  g.selectAll('.state').each(function(){const o=new Path2D(this.getAttribute('d'));ctx.fill(o);ctx.stroke(o)});
-  g.node().querySelectorAll('.pin:not(.dim)').forEach(el=>{const d=el.__data__,at=pos(d);if(!at)return;
-    const c=colorsOf(el);ctx.globalAlpha=c.alpha;ctx.fillStyle=c.fill;ctx.beginPath();ctx.arc(at[0],at[1],rOf(d)/Math.sqrt(shown.k),0,2*Math.PI);ctx.fill()});
-  ctx.globalAlpha=1},300)}
 if(window.ResizeObserver)new ResizeObserver(drawCopy).observe(mapEl.parentNode);
 const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[-160,-160],[1135,770]]).on('zoom',e=>{k=e.transform.k;
   if(mode==='sat'){if(moving)redraw(e.transform);shown=e.transform;g.attr('transform',e.transform);updateTiles(e.transform);if(k>sizedK*1.5||k<sizedK/1.5)sizePins();return}
   move(e.transform);
-  if(e.sourceEvent&&(k>shown.k*4||k<shown.k/4))redraw(e.transform)}) // a long scroll or pinch: sharpen partway
+  if(e.sourceEvent&&(k>drawn.k*3||k<drawn.k/3)){paintNear(e.transform);move(e.transform)}}) // a long scroll or pinch: sharpen partway
   .on('end',()=>{if(moving)redraw(d3.zoomTransform(mapEl));sizePins()});
 // Resizing every dot is slow, so in satellite view do it only every 1.5x of zoom and when the zoom stops.
 function sizePins(){if(k===sizedK)return;sizedK=k;const s=Math.sqrt(k);pins.attr('r',d=>rOf(d)/s)}

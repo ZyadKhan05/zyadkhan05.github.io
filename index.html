@@ -853,7 +853,7 @@ const AF=n=>encodeURIComponent(n);
 function exportLines(d){
   const L=[];const w=d.w?'https://'+d.w.replace(/^https?:\/\//,''):'';
   L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map'+(UPDATED?' (data updated '+UPDATED+')':'')+'. Status: '+({pilot:'researched',awards:'award data only',queued:'not yet researched'})[d.st]+(d.closed?'. '+closedTxt(d)+', not counted on the map':'')+'. A missing item means not found or not checked, never clear.','');
-  if(d.st!=='queued'){L.push('## Federal awards (USAspending.gov, FY2021-25)','',d.nomatch?'No awards found under this school\'s own name (not a finding of zero).':'DoD: '+money(d.dod)+' | DHS: '+money(d.dhs),'');
+  if(d.st!=='queued'){L.push('## Federal awards (USAspending.gov, FY2021-25)','',d.nomatch?d.nomatchWhy||'No awards found under this school\'s own name (not a finding of zero).':'DoD: '+money(d.dod)+' | DHS: '+money(d.dhs),'');
     const sub=Object.entries(d.sub||{});sub.forEach(([n,v])=>L.push('- '+n+': '+money(v)));
     if((d.rec||[]).length)L.push('','Matched recipient names (name-matched, may include affiliates): '+d.rec.join('; '));L.push('')}
   CATS.forEach(c=>{const ts=(d.ties||[]).filter(t=>t.cat===c.k);if(!ts.length)return;L.push('## '+c.n,'');
@@ -913,6 +913,7 @@ function sheetHTML(d,o){
     :d.scope!=='full'?'Partly checked, no documented or reported ties so far. Not a clear result.'
     :'No documented or reported ties found in sources checked.';
   let h='<div class="fsKick">Palestine Divestment Map · School fact sheet</div><h1>'+esc(d.n)+'</h1><p>'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.closed?' · '+esc(closedTxt(d)):'')+'</p><p><b>'+status+'</b></p>';
+  if(d.nomatchWhy)h+='<p>'+esc(d.nomatchWhy)+'</p>';
   if(d.st!=='queued'&&!d.nomatch)h+='<p>Federal awards, FY2021-25 (USAspending.gov): DoD '+money(d.dod)+', DHS '+money(d.dhs)+'.</p>';
   h+='<div class="fsBody'+(o.cols>1?' two':'')+'">';
   CATS.forEach(c=>{const ts=shown.filter(t=>t.cat===c.k);if(!ts.length)return;
@@ -1015,7 +1016,7 @@ function panel(d){
     h+=categoriesHTML(d);
     P.innerHTML=h+panelFooter(d);bindExport(d);return}
   h+='<span class="badge sum '+(d.nc?'hit':d.st==='awards'?'':d.chk==='partial'?'pt':'ok')+'">'+(d.nc?'⚠ '+d.nc+' tie type'+(d.nc>1?'s':'')+' found':d.st==='awards'?'Not yet researched by hand':d.chk==='partial'?'◐ Partly checked, nothing found so far':'✓ No ties found in sources checked')+'</span>';
-  if(d.nomatch){h+='<p class="none" style="margin-top:14px">No federal awards were found under this school\'s own name. Its awards may be filed under a system office or research foundation, so the DoD figure is unknown rather than zero.</p>';}
+  if(d.nomatch){h+='<p class="none" style="margin-top:14px">'+esc(d.nomatchWhy||'No federal awards were found under this school\'s own name. Its awards may be filed under a system office or research foundation, so the DoD figure is unknown rather than zero.')+'</p>';}
   else{h+='<div class="metrics"><div class="metric"><b>'+money(d.dod)+'</b><span>DoD awards, FY2021-25</span></div><div class="metric"><b>'+money(d.dhs)+'</b><span>DHS awards, FY2021-25</span></div></div>';
   const sub=Object.entries(d.sub||{}),mx=Math.max(1,...sub.map(x=>x[1]));
   if(sub.length) h+='<div class="bars">'+sub.map(([n,v])=>'<div class="bar"><span>'+esc(n.replace('Department of the ','').replace('Defense Advanced Research Projects Agency','DARPA'))+'</span><em>'+money(v)+'</em></div><div class="bar" style="margin-top:-3px"><div><i style="width:'+(100*v/mx)+'%"></i></div><span></span></div>').join('')+'</div>';
